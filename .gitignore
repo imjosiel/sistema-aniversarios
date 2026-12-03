@@ -1,0 +1,40 @@
+# .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+testresults/
+[Tt]est[Rr]esults/
+*.binlog
+.dotnet/
+.nuget/
+artifacts/
+publish/
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+coverage/
+npm-debug.log*
+yarn-error.log*
+
+# Ambientes e segredos (nunca commitar valores reais)
+.env
+.env.*
+!.env.example
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+
+# SO
+Thumbs.db
+.DS_Store
+
+# Graphify / auditorias
+graphify-out/
+security-audit-skill/
