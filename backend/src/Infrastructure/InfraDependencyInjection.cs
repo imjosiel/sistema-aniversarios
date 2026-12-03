@@ -1,3 +1,4 @@
+using Aniversarios.Application.Persistencia;
 using Aniversarios.Infrastructure.Mensageria;
 using Aniversarios.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,9 @@ public static class InfraDependencyInjection
                 "ConnectionStrings:Postgres não configurada. Copie .env.example para .env e suba pelo Docker Compose.");
 
         services.AddDbContext<AniversariosDbContext>(options => options.UseNpgsql(connectionString));
+
+        // Casos de uso (Application) recebem a ABSTRAÇÃO, mesma instância do DbContext.
+        services.AddScoped<IAniversariosDbContext>(sp => sp.GetRequiredService<AniversariosDbContext>());
 
         services.Configure<RabbitMqOpcoes>(configuration.GetSection(RabbitMqOpcoes.Secao));
         services.AddSingleton<IRabbitMqFabricaConexoes, RabbitMqFabricaConexoes>();

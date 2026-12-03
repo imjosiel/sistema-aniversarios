@@ -1,11 +1,15 @@
 using System.Text.Json.Serialization;
 using Aniversarios.Api.Health;
 using Aniversarios.Api.Middleware;
+using Aniversarios.Application;
 using Aniversarios.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Casos de uso + relógio injetável (Application) — antes da infraestrutura,
+// que fornece a implementação de IAniversariosDbContext.
 
 // Controllers finos (ADR-001); enums serializados como string no contrato JSON
 // ("genero": "Feminino" — API_CONTRACT.md §1).
@@ -35,6 +39,7 @@ var origensPermitidas = builder.Configuration["Cors:OrigensPermitidas"]?
 builder.Services.AddCors(opcoes => opcoes.AddDefaultPolicy(politica =>
     politica.WithOrigins(origensPermitidas).AllowAnyHeader().AllowAnyMethod()));
 
+builder.Services.AddAplicacao();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
