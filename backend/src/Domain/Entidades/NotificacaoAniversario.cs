@@ -23,6 +23,13 @@ public class NotificacaoAniversario
     /// <summary>Último erro, sempre sanitizado antes de persistir (sem stack trace/segredos).</summary>
     public string? Erro { get; private set; }
 
+    /// <summary>
+    /// Lease de processamento (ADR-015): garante claim ATÔMICO entre consumidores
+    /// concorrentes/redeliveries (UPDATE condicional). Expirado = recuperável pelo
+    /// publisher (rescan) sem duplicar efeito (o envio só ocorre com o lease).
+    /// </summary>
+    public DateTime? ProcessandoAteUtc { get; private set; }
+
     public Usuario? Usuario { get; private set; }
 
     private NotificacaoAniversario() { } // EF Core
@@ -55,4 +62,7 @@ public class NotificacaoAniversario
         Tentativas++;
         Erro = erro;
     }
+
+    /// <summary>Encerra o lease (sucesso, falha registrada ou nova tentativa agendada).</summary>
+    public void LiberarProcessamento() => ProcessandoAteUtc = null;
 }

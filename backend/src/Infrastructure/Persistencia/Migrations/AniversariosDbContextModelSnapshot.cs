@@ -179,6 +179,10 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
                         .HasColumnType("text")
                         .HasColumnName("erro");
 
+                    b.Property<DateTime?>("ProcessandoAteUtc")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("processando_ate_utc");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");

@@ -1,5 +1,8 @@
+using Aniversarios.Application.Aniversarios;
+using Aniversarios.Application.Email;
 using Aniversarios.Application.Enderecos;
 using Aniversarios.Application.Persistencia;
+using Aniversarios.Infrastructure.Email;
 using Aniversarios.Infrastructure.Enderecos;
 using Aniversarios.Infrastructure.Mensageria;
 using Aniversarios.Infrastructure.Persistencia;
@@ -28,7 +31,17 @@ public static class InfraDependencyInjection
         services.AddScoped<IAniversariosDbContext>(sp => sp.GetRequiredService<AniversariosDbContext>());
 
         services.Configure<RabbitMqOpcoes>(configuration.GetSection(RabbitMqOpcoes.Secao));
+        services.Configure<OutboxOpcoes>(configuration.GetSection(OutboxOpcoes.Secao));
+        services.Configure<ConsumidorOpcoes>(configuration.GetSection(ConsumidorOpcoes.Secao));
+        services.Configure<RotinaOpcoes>(configuration.GetSection(RotinaOpcoes.Secao));
+        services.Configure<EmailOpcoes>(configuration.GetSection(EmailOpcoes.Secao));
+        services.Configure<SmtpOpcoes>(configuration.GetSection(SmtpOpcoes.Secao));
         services.AddSingleton<IRabbitMqFabricaConexoes, RabbitMqFabricaConexoes>();
+
+        // Fase 4: e-mail (MailKit), processador idempotente e publisher da Outbox.
+        services.AddSingleton<IEmailRemetente, SmtpEmailRemetente>();
+        services.AddScoped<ProcessarNotificacaoPendente>();
+        services.AddScoped<IOutboxPublicador, OutboxPublicador>();
 
         // ViaCEP: cliente tipado com BaseUrl FIXA e timeout configurados; proxy com
         // cache exposto como IConsultaCepServico (ADR-012).

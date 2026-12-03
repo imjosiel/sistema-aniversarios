@@ -1,3 +1,4 @@
+using Aniversarios.Application.Aniversarios;
 using Aniversarios.Application.Comum;
 using Aniversarios.Application.Enderecos;
 using Aniversarios.Application.Usuarios;
@@ -20,6 +21,8 @@ public static class AplicacaoDependencyInjection
         services.AddScoped<ObterUsuario>();
         services.AddScoped<AtualizarUsuario>();
         services.AddScoped<ExcluirUsuario>();
+        services.AddScoped<ExecutarRotinaAniversarios>();
+        services.AddScoped<ProcessarNotificacaoPendente>();
 
         services.AddScoped<AdicionarEndereco>();
         services.AddScoped<AtualizarEndereco>();

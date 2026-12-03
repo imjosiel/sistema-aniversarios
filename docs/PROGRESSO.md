@@ -252,3 +252,59 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - Backend: `dotnet test Aniversarios.slnx` → **Aprovado: 63, Falha: 0** (46 unitários + 17 integração).
 - Frontend: `npx ng test --watch=false` → **7 passed** (vitest).
 
+---
+
+## Fase 4 — Aniversários e confiabilidade (o núcleo do desafio) — CONCLUÍDA
+
+### 4.1 TDD — regras puras (red → green)
+**Data:** 2026-12-03
+
+- `CalculadoraAniversario` (RN-05/RN-06): 29/02 → 28/02 em ano não bissexto (e 29/02 no bissexto); nascidos em 28/02 continuam em 28/02; filtro testado com virada de ano.
+- `EmailAniversario` (§5.3): assunto com o nome, HTML + texto simples, **nome e idade que está completando** (ano da notificação), remetente configurável; **nome escapado no HTML** (anti-XSS, SECURITY §7).
+- `EventoNotificacaoAniversario` (MESSAGING §3, PT por ADR-010): payload mínimo (idMensagem/idNotificacao/idUsuario/ano/dataReferencia/ocorridoEmUtc/versaoSchema=1) — sem PII extra.
+
+### 4.2 Rotina (mesma lógica para manual e agendada — desafio §3.2)
+**Data:** 2026-12-03
+
+- `ExecutarRotinaAniversarios`: por usuário, **notificação + mensagem Outbox na MESMA transação** (ADR-003): `BeginTransaction` → insert notificação (Id atribuído) → insert Outbox → commit. Pré-filtro por `(usuario_id, ano)` + constraint unique como última defesa; conflito em corrida = **"já processado", nunca falha global** (DATA_MODEL §5).
+- `BuscarAniversariantes`: consulta FILTRADA direto no banco (§5.1), com a regra 29/02 como condição OR na query — nunca carrega todos os usuários.
+- `RelogioLocal`: data de referência em `America/Sao_Paulo` (RN-05), relógio `TimeProvider` injetável.
+- **Lease de processamento (ADR-015, migration `LeaseProcessamento`)**: coluna `processando_ate_utc` permite CLAIM ATÔMICO via `UPDATE` condicional — resolve concorrência entre consumers/redeliveries sem estados extras (Pendente/Enviado/Falha mantidos, ADR-010) e sem lock durante rede.
+
+### 4.3 Outbox Publisher (Infrastructure/Mensageria)
+**Data:** 2026-12-03
+
+- Claim com **transação curta**: `SELECT ... FOR UPDATE SKIP LOCKED` + lease em `proxima_tentativa_em_utc`; **nenhum lock durante chamada de rede** (MESSAGING §9).
+- **Publisher confirms** (`CreateChannelOptions(true, true)`): `MarcarPublicado` só após confirmação do broker; mensagens persistentes (`DeliveryMode.Persistent`) com MessageId/Type/ContentType.
+- Falha de publicação: backoff exponencial **com jitter ±20%** (base configurável, cap 1h) em `proxima_tentativa`; crash após confirmação → republicação → consumer idempotente absorve (ADR-004).
+- **RESCAN de leases expirados**: notificação Pendente com lease vencido e sem Outbox pendente recebe nova mensagem (recupera crash do consumer entre claim e envio).
+
+### 4.4 Consumer idempotente + SMTP (Infrastructure)
+**Data:** 2026-12-03
+
+- Topologia declarada de forma **idempotente** na inicialização: exchange durável → fila durável com `x-dead-letter-exchange` → DLX → DLQ durável (nomes configuráveis, RabbitMQ__*).
+- Fluxo por mensagem: **claim atômico com lease** (0 linhas = redelivery/concorrência → ACK sem reenvio) → envio SMTP → **RegistrarEnvio + persistir → ACK só depois** (ADR-008: política documentada; crash na janela SMTP aceita duplicata em troca de não perder e-mail).
+- Falha transitória → `Tentativas++`/erro sanitizado → backoff → NACK requeue; **esgotadas (Rotina__MaxTentativas) → Falha persistida + NACK requeue=false → DLQ observável**. Mensagem com schema inválido → DLQ direto. Isolamento: exceção em uma mensagem nunca derruba o consumer.
+- `SmtpEmailRemetente` (MailKit 5 — API nova `SendAsync` por request object, porting guide consultado): HTML + texto, TLS opcional por config, credenciais por secret.
+- **Retry de conexão inicial** na `RabbitMqFabricaConexoes` (NFR §4, evidência real: porta aberta ≠ broker pronto para autenticar — eliminou flakiness de 3 runs consecutivos).
+
+### 4.5 Agendador + endpoint manual
+**Data:** 2026-12-03
+
+- `AgendadorRotina` (ADR-013, BackgroundService sem dependência extra): horário `Rotina__Horario` (padrão 08:00) no fuso configurado; **recuperação de execução pendente na inicialização** (idempotente, nunca duplica); logs com contagens.
+- `ProcessadorOutbox`: loop de publicação (`Outbox__IntervaloSegundos`), sobrevive a broker indisponível (intenção permanece no banco).
+- `POST /api/v1/rotinas/aniversariantes/execucoes` → **202 Accepted** com `{dataReferencia, totalAniversariantes, novasNotificacoes, jaProcessadas}`; body opcional com data de referência (padrão: hoje SP); **mesmo caso de uso do agendador**.
+
+### 4.6 Testes (PostgreSQL real + RabbitMQ real + Mailpit real)
+**Data:** 2026-12-03
+
+- **Rotina (PostgresFixture):** duas execuções no mesmo dia → 1 notificação + 1 Outbox (§7 do desafio); **duas instâncias paralelas** → 1 notificação por usuário (unique decide); **29/02**: nada em 27/02, parabéns em 28/02 de 2027, nada em 01/03; usuário fora da data não é notificado.
+- **E2E (FluxoCompletoFixture — 3 containers):** rotina → Outbox → RabbitMQ (confirms) → consumer → **e-mail recebido no Mailpit** com assunto contendo o nome → status `Enviado` persistido → segunda rotina + segunda publicação → **nenhum e-mail duplicado** (idempotência ponta a ponta, critério de aceite 7/8).
+- **DLQ (critério de aceite 11):** SMTP apontado para porta sem ouvinte → tentativas esgotadas (MaxTentativas=2, backoff curto) → notificação `Falha` com erro sanitizado + **mensagem morta observável na DLQ** (contagem via `QueueDeclarePassiveAsync`).
+- **Depurações honestas:** `ExecutarRotinaAniversarios` não registrado no DI (host de API falhou — proteção funcionando); usuário `guest` do RabbitMQ recusado fora do localhost → usuário próprio no Testcontainers; asserts globais ajustados para o banco compartilhado da collection; `DateOnly(2027,2,29)` não existe (o teste aprendeu junto).
+- **Evidência final (3 runs consecutivos):** `dotnet test Aniversarios.slnx` → **Aprovado: 82, Falha: 0** (59 unitários + 23 integração, ~26 s).
+
+### 4.7 Pendências conhecidas da Fase 4
+- Serviços `api`/`worker`/`frontend` no docker-compose (imagens Dockerfile) — Fase 6, junto do `docker compose up` único comando.
+- Métricas de operação (OPERATIONS §4) além dos logs — avaliar na Fase 6.
+
