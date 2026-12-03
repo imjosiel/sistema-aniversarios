@@ -1,0 +1,23 @@
+using Aniversarios.Domain.Entidades;
+using Microsoft.EntityFrameworkCore;
+
+namespace Aniversarios.Infrastructure.Persistencia;
+
+/// <summary>
+/// DbContext único (ADR-002 — PostgreSQL fonte de verdade).
+/// Mapeamento explícito em Persistencia/Configuracoes (nomes PT/snake_case por ADR-010).
+/// </summary>
+public class AniversariosDbContext(DbContextOptions<AniversariosDbContext> options)
+    : DbContext(options)
+{
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<Endereco> Enderecos => Set<Endereco>();
+    public DbSet<NotificacaoAniversario> NotificacoesAniversario => Set<NotificacaoAniversario>();
+    public DbSet<MensagemOutbox> Outbox => Set<MensagemOutbox>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AniversariosDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}
