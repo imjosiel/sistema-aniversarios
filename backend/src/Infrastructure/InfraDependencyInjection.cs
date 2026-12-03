@@ -1,4 +1,6 @@
+using Aniversarios.Application.Enderecos;
 using Aniversarios.Application.Persistencia;
+using Aniversarios.Infrastructure.Enderecos;
 using Aniversarios.Infrastructure.Mensageria;
 using Aniversarios.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +29,18 @@ public static class InfraDependencyInjection
 
         services.Configure<RabbitMqOpcoes>(configuration.GetSection(RabbitMqOpcoes.Secao));
         services.AddSingleton<IRabbitMqFabricaConexoes, RabbitMqFabricaConexoes>();
+
+        // ViaCEP: cliente tipado com BaseUrl FIXA e timeout configurados; proxy com
+        // cache exposto como IConsultaCepServico (ADR-012).
+        services.AddMemoryCache(); // exigido pelo cache do proxy de CEP
+        var viaCepOpcoes = configuration.GetSection(ViaCepOpcoes.Secao).Get<ViaCepOpcoes>() ?? new ViaCepOpcoes();
+        services.AddSingleton(viaCepOpcoes);
+        services.AddHttpClient<ViaCepCliente>(cliente =>
+        {
+            cliente.BaseAddress = new Uri(viaCepOpcoes.BaseUrl);
+            cliente.Timeout = TimeSpan.FromSeconds(viaCepOpcoes.TimeoutSegundos);
+        });
+        services.AddScoped<IConsultaCepServico, ViaCepConsultaServico>();
 
         return services;
     }

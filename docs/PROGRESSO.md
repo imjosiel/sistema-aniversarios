@@ -193,3 +193,49 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - `ProducesResponseType` por endpoint no OpenAPI (documentar 400/404/409/422 por operação) — Fase 3/6, junto com o Swagger final.
 - Concurrency token/lock otimista no `updated_at` — desnecessário neste escopo; troca de principal já é protegida pela unique parcial.
 
+---
+
+## Fase 3 — ViaCEP: proxy com cache (concluída)
+
+### 3.1 TDD — serviço de consulta (red → green)
+**Data:** 2026-12-03
+
+- **O que:** testes PRIMEIRO (`ViaCepConsultaServicoTests`, 11 casos) com ViaCepCliente REAL + `HttpMessageHandler` stub — pilha completa menos a rede. Vermelho confirmado (2 erros de compilação), depois verde.
+- **Contrato de falhas (RN-10, API_CONTRACT §3):**
+
+  | Situação | Resultado |
+  |---|---|
+  | CEP com != 8 dígitos após normalização | `ErroValidacaoException` (400) — **sem chamar HTTP** (testado: 0 chamadas) |
+  | ViaCEP 200 com `"erro": true` (bool OU string — histórico do serviço) | `NaoEncontradoException` (404) |
+  | ViaCEP HTTP 404 | `NaoEncontradoException` (404) |
+  | ViaCEP HTTP 400 | `ErroValidacaoException` (400) |
+  | HTTP 5xx / timeout / JSON inválido / corpo vazio | `ServicoIndisponivelException` (**502**, nova exceção de domínio + mapeamento no TratadorGlobalExcecoes) |
+  | Mesmo CEP 2× | 1 chamada HTTP (cache de SUCESSO, TTL `ViaCep__CacheMinutos`) |
+  | CEP inexistente 2× | 2 chamadas — **sucesso-only cache** (decisão: reconsulta pode recuperar; repetição é evitada no cliente) |
+
+- **Decisão de teste:** UnitTests referencia Infrastructure — é teste UNITÁRIO de classe de infraestrutura com HTTP stubado, sem banco/broker/rede. Referência documentada.
+
+### 3.2 Adaptador e proxy (ADR-007/ADR-012)
+**Data:** 2026-12-03
+
+- `ViaCepCliente` (HttpClient tipado): BaseAddress **fixa por configuração** (`ViaCep__BaseUrl`, nunca do cliente — anti-SSRF, SECURITY.md §6), timeout `ViaCep__TimeoutSegundos` (10 s default); tradução `localidade → cidade`; CEP gravado/retornado SEM máscara.
+- `ViaCepConsultaServico` (`IConsultaCepServico` em Application): valida formato antes de HTTP, cache `IMemoryCache` com TTL configurável, mapeamento de todas as falhas externas para o contrato interno.
+- `CepsController`: `GET /api/v1/ceps/{cep}` → 200/400/404/502. Número/complemento NUNCA vêm do ViaCEP.
+- **Depuração (evidência de proteção em camadas):** `AddMemoryCache()` faltou no DI → TODOS os testes de API falharam na validação do grafo (não só os de CEP). Corrigido; isso demonstra que a Api não sobe com DI incompleto.
+
+### 3.3 Testes de integração da API (ViaCEP stubado)
+**Data:** 2026-12-03
+
+- `CepsApiTests`: troca do `ViaCepCliente` por stub no host de teste — prova 200 (mapeamento + CEP sem máscara), 404 ProblemDetails, 502, 400 **sem tocar HTTP** (0 chamadas). Também prova que o desenho testa sem serviço externo (ADR-007).
+
+### 3.4 Angular — serviço de CEP (parte do desafio §4.3)
+**Data:** 2026-12-03
+
+- `core/api/cep.ts` (contrato tipado `DadosCep`) + `core/api/cep.service.ts`: consulta SEMPRE pelo proxy do backend (nunca ViaCEP direto, ADR-009/012), cache local por CEP normalizado (anti-requisição repetida); debounce do input entra com o formulário na Fase 5.
+- `provideHttpClient()` no `app.config.ts`; `proxy.conf.json` (`/api → http://localhost:5005`, porta real da Api).
+- **Evidência:** `ng build` → "Application bundle generation complete", 238.94 kB.
+- **Pendente Fase 5:** integração no formulário (loading/edição manual/falha), testes do serviço (vitest), telas.
+
+### 3.5 Estado dos testes
+`dotnet test Aniversarios.slnx` → **Aprovado: 63, Falha: 0** (46 unitários + 17 integração).
+

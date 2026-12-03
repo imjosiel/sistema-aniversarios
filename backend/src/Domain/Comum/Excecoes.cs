@@ -41,3 +41,12 @@ public class RegraNegocioException : Exception
 {
     public RegraNegocioException(string mensagem) : base(mensagem) { }
 }
+
+/// <summary>
+/// Serviço externo indisponível/inválido (502 Bad Gateway) — ViaCEP fora, timeout,
+/// resposta corrompida (RN-10: nunca derruba o cadastro; frontend permite preenchimento manual).
+/// </summary>
+public class ServicoIndisponivelException : Exception
+{
+    public ServicoIndisponivelException(string mensagem, Exception? interna = null) : base(mensagem, interna) { }
+}
