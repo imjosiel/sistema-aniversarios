@@ -61,8 +61,78 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - **Pendente:** serviços `api`, `worker`, `frontend` entram no compose nas Fases 2–5,
   quando existirem Dockerfiles.
 
-### 1.4 Próximos passos da Fase 1
-- Solução .NET + projetos (Api/Application/Domain/Infrastructure/Worker/UnitTests/IntegrationTests).
-- EF Core + Npgsql + entidades + configurações + migration inicial.
-- Health checks (banco e broker) e tratamento global de erros (ProblemDetails).
-- Pipeline de build/teste local; primeiro commit de cada etapa.
+### 1.4 Solução .NET (SDK 10.0.404, formato `.slnx`)
+**Data:** 2026-12-03
+
+- **O que:** `backend/Aniversarios.slnx` com 7 projetos: `src/{Api, Application, Domain, Infrastructure, Worker}` e `tests/{UnitTests, IntegrationTests}`; referências cruzadas conforme ADR-001 (Domain sem dependências; Application → Domain; Infrastructure → Application; Api/Worker → Application+Infrastructure).
+- **Contratos:**
+  - **Namespaces-raiz:** `Aniversarios.{Domain|Application|Infrastructure|Api|Worker}`.
+    *Porquê:* nomes de CAMADAS permanecem técnicos (padrão .NET); conceitos de DOMÍNIO em PT (entidades, tabelas, rotas) — alinhado ao ADR-010 sem criar camadas com nomes híbridos.
+  - **Projeto Worker separado** (ADR-011) — agendador/publisher/consumer da Fase 4.
+- **Evidência:** `dotnet build` → Compilação com êxito, 0 erros.
+
+### 1.5 Frontend Angular
+**Data:** 2026-12-03
+
+- **O que:** `frontend/` criado com Angular CLI.
+- **Evidência/versão:** **Angular 22.3.0** (`package.json`) — atende "Angular 17 ou superior" (desafio §2). PrimeNG entra na Fase 5 (uso real, sem dependência morta).
+
+### 1.6 Domínio + Persistência (esqueleto para a migration)
+**Data:** 2026-12-03
+
+- **O que:** entidades `Usuario`, `Endereco`, `NotificacaoAniversario`, `MensagemOutbox`; enums `Genero` (4 valores do enunciado) e `StatusNotificacao` (Pendente/Enviado/Falha — ADR-010); `AniversariosDbContext` + configurações EF; factory de design-time; `RabbitMqOpcoes`/`RabbitMqFabricaConexoes`; `AddInfrastructure()`.
+- **Contratos explícitos (código ↔ banco):**
+
+  | Tabela | Colunas-chave | Constraints no BANCO (não só código) |
+  |---|---|---|
+  | `usuarios` | `id` bigint identity-always; `email_normalizado` varchar(320) | índice único `ix_usuarios_email_normalizado_unico` (RN-01 case-insensitive) |
+  | `enderecos` | FK `usuario_id` CASCADE | índice parcial único `ux_enderecos_um_principal_por_usuario` (WHERE `principal = true`); CHECKs `ck_enderecos_ce_8_digitos`, `ck_enderecos_numero_digitos`, `ck_enderecos_uf_2_letras` |
+  | `notificacoes_aniversario` | unique `(usuario_id, ano)` | `ux_notificacoes_usuario_ano` (RN-07/RN-08); FK CASCADE (RN-15) |
+  | `outbox` | `payload` jsonb | índice parcial `ix_outbox_pendentes` (WHERE `publicado_em_utc IS NULL`) |
+
+  - **Exceções de domínio → HTTP** (Domain/Comum/Excecoes.cs, mapeadas em `TratadorGlobalExcecoes`):
+    `ErroValidacaoException`→400 (com `errors` por campo, PT) · `NaoEncontradoException`→404 · `ConflitoException`→409 · `RegraNegocioException`→422 · outras→500 genérico (detalhes só no log).
+    *Porquê:* contrato único RFC 9457 (desafio §3.4) decidido desde a fundação, para que controllers/casos de uso nunca montem resposta de erro manualmente.
+  - **`DateTime` em UTC + `DateOnly` para nascimento**; timestamps em `timestamptz`. *Porquê:* RN-05 — a data "de hoje" é calculada em `America/Sao_Paulo` no caso de uso (Fase 4), o banco guarda só UTC.
+- **Porquê de validações AINDA ausentes nas entidades:** TDD — as regras (idade 16, e-mail, CEP etc.) entram na Fase 2 *test-first*; aqui as entidades carregam apenas normalização e invariantes de persistência.
+
+### 1.7 Migration inicial + EF tools
+**Data:** 2026-12-03
+
+- **O que:** `dotnet-ef` 11.0.0 instalado (global); migration `Inicial` gerada em `Infrastructure/Persistencia/Migrations` (`--project` e `--startup-project` = Infrastructure, via `AniversariosDbContextFactory`).
+- **Porquê da factory de design-time:** gerar migration sem subir a Api e SEM referenciar `Design` no projeto web; usa `ConnectionStrings__Postgres` ou os valores do compose local como padrão (sem segredos reais).
+- **Evidência:** migration contém as 4 tabelas, 3 CHECKs, índice parcial único de principal, unique usuário/ano, unique e-mail e índice parcial de outbox (grep no arquivo `20261203205254_Inicial.cs`).
+- **Contrato:** migrations versionadas no repositório, aplicadas automaticamente na subida (a conectar na Fase 2); nunca `EnsureCreated` (DATA_MODEL.md §6).
+
+### 1.8 Health checks + Program da Api + Worker esqueleto
+**Data:** 2026-12-03
+
+- **Contratos HTTP:**
+  - `GET /health/live` → liveness (processo vivo);
+  - `GET /health/ready` → readiness, roda apenas checks com tag `ready` (postgres + rabbitmq);
+  - `GET /openapi/v1.json` + UI Scalar em `/scalar` (apenas em Development).
+    *Porquê:* desafio §3.5 exige documentação OpenAPI; Scalar serve a UI sem versão incerta do Swashbuckle para net10.
+  - **CORS** lido de `Cors:OrigensPermitidas` (lista separada por `;`); padrão vazio = nenhuma origem (fail-closed, SECURITY.md §4).
+- **Worker:** `TrabalhoFase1` (BackgroundService placeholder) documentado como a ser substituído na Fase 4; `AddInfrastructure` compartilhado com a Api (mesma configuração, ADR-011).
+
+### 1.9 Testes (primeira execução)
+**Data:** 2026-12-03
+
+- **UnitTests** `EnumeracoesTests`: fixam o contrato ADR-010 (4 valores de Genero; 3 de StatusNotificacao, dead-letter fora da linha).
+- **IntegrationTests** `TestcontainersSmokeTests`: PostgreSQL 16 REAL em container + `SELECT 1` (ADR-014; provê a base para os testes de constraints da Fase 2).
+- **Evidência:** `dotnet test` → **Aprovado! — Falha: 0, Aprovado: 3, Total: 3** (UnitTests 2 em 33 ms; IntegrationTests 1 em 12 s, incluindo pull da imagem).
+
+### 1.10 Verificação da infraestrutura
+**Data:** 2026-12-03
+
+- `docker compose up -d` executado (após `copy .env.example .env`).
+- **Evidência (`docker compose ps`): os 3 containers `healthy` em ~45 s** —
+  `aniversarios-postgres (healthy)`, `aniversarios-rabbitmq (healthy)`, `aniversarios-mailpit (healthy)`.
+- `pg_isready -U app_user -d aniversarios` → "accepting connections".
+- Healthcheck do Mailpit (`wget --spider http://localhost:8025/livez`) → exit 0; UI acessível do host → HTTP 200.
+- Fase 1 usa compose só com infra; api/worker/frontend entram no compose nas próximas fases (registrado no arquivo).
+
+### 1.11 Pendências conhecidas da Fase 1
+- Pipeline de CI (GitHub Actions) — diferencial; sem repositório remoto definido ainda, fica para a Fase 6.
+- HTTPS dev cert (`dotnet dev-certs https --trust`) — opcional para o avaliador; documentado no README do código quando o frontend integrar.
+
