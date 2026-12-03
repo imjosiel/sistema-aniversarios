@@ -23,6 +23,8 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
                 "Conflito com o estado atual do recurso.", null),
             RegraNegocioException => (StatusCodes.Status422UnprocessableEntity,
                 "Regra de negócio violada.", null),
+            ServicoIndisponivelException => (StatusCodes.Status502BadGateway,
+                "Serviço externo indisponível.", null),
             _ => (StatusCodes.Status500InternalServerError,
                 "Erro interno inesperado.", null)
         };
