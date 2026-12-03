@@ -228,14 +228,27 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 
 - `CepsApiTests`: troca do `ViaCepCliente` por stub no host de teste — prova 200 (mapeamento + CEP sem máscara), 404 ProblemDetails, 502, 400 **sem tocar HTTP** (0 chamadas). Também prova que o desenho testa sem serviço externo (ADR-007).
 
-### 3.4 Angular — serviço de CEP (parte do desafio §4.3)
+### 3.4 Angular — preenchimento editável no formulário (desafio §4.2/§4.3) — CONCLUÍDO
 **Data:** 2026-12-03
 
-- `core/api/cep.ts` (contrato tipado `DadosCep`) + `core/api/cep.service.ts`: consulta SEMPRE pelo proxy do backend (nunca ViaCEP direto, ADR-009/012), cache local por CEP normalizado (anti-requisição repetida); debounce do input entra com o formulário na Fase 5.
+- `features/enderecos/endereco-form.ts` + template: Reactive Forms (NonNullableFormBuilder) com o fluxo completo de CEP:
+  - consulta dispara só ao completar 8 dígitos, com `distinctUntilChanged` (anti-requisição repetida + cache local do CepService);
+  - **indicador de carregamento** (`consultandoCep`, `role="status"`);
+  - **CEP inexistente (404)**: mensagem clara e NENHUM campo apagado (o CEP digitado permanece);
+  - **indisponibilidade (502/503/0)**: mensagem DISTINTA convidando ao preenchimento manual — campos sempre habilitados (o ViaCEP é auxílio, não autoridade);
+  - **campos vazios no retorno (CEP rural)** preservam o que o usuário já digitou; `patchValue` com `emitEvent: false` evita cadeias de consulta;
+  - número/complemento sempre manuais (não vêm do ViaCEP).
+- **Testes (vitest + HttpTestingController, sem rede)** — `endereco-form.spec.ts`, 5 casos:
+  1. consulta ao completar 8 dígitos + campos preenchidos e **editáveis** (usuário corrige o retorno);
+  2. 404 → mensagem "não encontrado", CEP preservado, nada inventado;
+  3. 502 → mensagem distinta ("manualmente"), fallback manual funcionando;
+  4. redigitar o mesmo CEP → nenhuma requisição nova (`http.verify()` prova);
+  5. retorno vazio → edição manual preservada.
+- **Evidência:** `npx ng test --watch=false` → **Test Files 2 passed, Tests 7 passed** (5 do formulário + 2 do scaffold); `ng build` → bundle completo OK.
 - `provideHttpClient()` no `app.config.ts`; `proxy.conf.json` (`/api → http://localhost:5005`, porta real da Api).
-- **Evidência:** `ng build` → "Application bundle generation complete", 238.94 kB.
-- **Pendente Fase 5:** integração no formulário (loading/edição manual/falha), testes do serviço (vitest), telas.
+- **Pendente Fase 5 (UI, não comportamento):** máscara visual "#####-###" no input e integração no wizard de duas etapas; os COMPORTAMENTOS exigidos (§4.3) já estão todos implementados e testados aqui.
 
 ### 3.5 Estado dos testes
-`dotnet test Aniversarios.slnx` → **Aprovado: 63, Falha: 0** (46 unitários + 17 integração).
+- Backend: `dotnet test Aniversarios.slnx` → **Aprovado: 63, Falha: 0** (46 unitários + 17 integração).
+- Frontend: `npx ng test --watch=false` → **7 passed** (vitest).
 

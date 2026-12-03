@@ -1,0 +1,58 @@
+<fieldset class="endereco">
+  <legend>Endereço</legend>
+
+  <div class="campo">
+    <label for="cep">CEP</label>
+    <input
+      id="cep"
+      type="text"
+      inputmode="numeric"
+      maxlength="8"
+      placeholder="01001-000"
+      autocomplete="postal-code"
+      [formControl]="formulario.controls.cep"
+    />
+    @if (consultandoCep()) {
+      <span class="carregando" role="status">Consultando CEP…</span>
+    }
+    @if (mensagemCep(); as mensagem) {
+      <p
+        class="mensagem"
+        role="alert"
+        [class.erro]="cepInexistente() || viaCepIndisponivel()"
+      >
+        {{ mensagem }}
+      </p>
+    }
+  </div>
+
+  <div class="campo">
+    <label for="logradouro">Logradouro</label>
+    <input id="logradouro" type="text" [formControl]="formulario.controls.logradouro" />
+  </div>
+
+  <div class="campo">
+    <label for="numero">Número</label>
+    <input id="numero" type="text" inputmode="numeric" [formControl]="formulario.controls.numero" />
+  </div>
+
+  <div class="campo">
+    <label for="complemento">Complemento (opcional)</label>
+    <input id="complemento" type="text" [formControl]="formulario.controls.complemento" />
+  </div>
+
+  <div class="campo">
+    <label for="bairro">Bairro</label>
+    <input id="bairro" type="text" [formControl]="formulario.controls.bairro" />
+  </div>
+
+  <div class="campo">
+    <label for="cidade">Cidade</label>
+    <input id="cidade" type="text" [formControl]="formulario.controls.cidade" />
+  </div>
+
+  <div class="campo campo-uf">
+    <label for="uf">UF</label>
+    <input id="uf" type="text" maxlength="2" [formControl]="formulario.controls.uf" />
+  </div>
+</fieldset>
