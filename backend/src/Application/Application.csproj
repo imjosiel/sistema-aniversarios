@@ -4,6 +4,10 @@
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+  </ItemGroup>
+
   <PropertyGroup>
     <RootNamespace>Aniversarios.Application</RootNamespace>
     <TargetFramework>net10.0</TargetFramework>

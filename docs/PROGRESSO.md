@@ -136,3 +136,60 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - Pipeline de CI (GitHub Actions) — diferencial; sem repositório remoto definido ainda, fica para a Fase 6.
 - HTTPS dev cert (`dotnet dev-certs https --trust`) — opcional para o avaliador; documentado no README do código quando o frontend integrar.
 
+---
+
+## Fase 2 — Domínio, casos de uso e CRUD (concluída)
+
+### 2.1 TDD — validadores e políticas (red → green)
+**Data:** 2026-12-03
+
+- **O que:** testes ESCRITOS PRIMEIRO (`ValidadorUsuarioTests` 9 casos, `ValidadorEnderecoTests` 8, `PoliticasDeEnderecoTests` 6); execução confirmou o **vermelho** (4 erros de compilação — classes inexistentes); depois a implementação e o **verde**.
+- **Regras implementadas (Domain):**
+  - `ValidadorUsuario` (RN-11/RN-12/§3.1): nome/sobrenome obrigatórios ≤100; e-mail formato+≤320; gênero definido na enum; nascimento não futura; **idade mínima 16** (limítrofe: exatamente 16 anos no dia = válido). "Hoje" vem de `RelogioLocal` (`America/Sao_Paulo`, relógio `TimeProvider` injetável — RN-05).
+  - `ValidadorEndereco` (RN-14): CEP normalizado a 8 dígitos SEM máscara (máscara aceita na entrada), número somente dígitos, UF da lista fechada das 27, bairro/cidade obrigatórios, complemento opcional ≤100.
+  - `PoliticasDeEndereco`: primeiro endereço → principal; novo endereço entra como NÃO principal; remover único → `RegraNegocioException` (422); remover principal → promove o mais antigo (menor Id); troca de principal desmarca o anterior.
+- **Contrato de erros:** chaves = campos da API em camelCase PT (`nome`, `dataNascimento`, `enderecos[0].cep`...), agregadas num único 400 (API_CONTRACT §1).
+- **Evidência:** unitários **35/35 aprovados** (3 correções de BUG DE TESTE no caminho: helper com Assert.Throws aninhado, Ids duplicados no grafo, assert sobre entidade removida — regra de produção intacta).
+
+### 2.2 Casos de uso (Application) — contratos explícitos
+**Data:** 2026-12-03
+
+- **Abstração de persistência:** `IAniversariosDbContext` (Application) implementada pelo `AniversariosDbContext` (Infrastructure). *Porquê:* dependência aponta para dentro; Application não referencia Npgsql.
+- **9 casos de uso**, todos com assinatura explícita e responsabilidade única:
+
+  | Caso de uso | Rota | Regras-chave |
+  |---|---|---|
+  | `CriarUsuario` | POST /api/v1/usuarios | ≥1 endereço (RN-03); 409 e-mail duplicado (RN-01) inclusive em **corrida** (Any + catch `DbUpdateException`); política do principal |
+  | `ListarUsuarios` | GET /api/v1/usuarios | paginação servidor (default 20, **clamp 100**), filtros nome/email (case-insensitive via `ToUpper`+Contains — traduzível sem provider no Application), gênero, mesAniversario 1–12; ordenação estável por Id |
+  | `ObterUsuario` | GET /usuarios/{id} | 404 se ausente; inclui endereços |
+  | `AtualizarUsuario` | PUT /usuarios/{id} | só dados pessoais (ADR-010); e-mail duplicado de OUTRO id → 409 |
+  | `ExcluirUsuario` | DELETE /usuarios/{id} | cascade no banco (RN-15) |
+  | `AdicionarEndereco` | POST /usuarios/{id}/enderecos | 404 sem usuário; entra como NÃO principal |
+  | `AtualizarEndereco` | PUT .../enderecos/{id} | vínculo na query (anti-IDOR); principal não muda |
+  | `DefinirEnderecoPrincipal` | PATCH .../principal | **um único SaveChanges = uma transação** (RN-04); idempotente |
+  | `RemoverEndereco` | DELETE .../enderecos/{id} | 422 se único; promove mais antigo na mesma transação |
+
+- **DTOs explícitos** (records): `UsuarioCriarRequest/AtualizarRequest/Response/ResumoResponse`, `EnderecoRequest/Response`, `PaginacaoResponse<T>`. Entidades NUNCA saem do domínio.
+- **Não vazar provider:** busca case-insensitive usa `ToUpper()`+`Contains` (traduz p/ SQL padrão) em vez de `EF.Functions.ILike` (extensão Npgsql).
+- **CORS/Paginação clamp:** pageSize>100 é limitado a 100 (SECURITY.md §8) — decisão registrada, não erro.
+
+### 2.3 Controllers finos + rotas do contrato
+**Data:** 2026-12-03
+
+- `UsuariosController` + `EnderecosController` (`/api/v1/usuarios`, `/api/v1/usuarios/{usuarioId}/enderecos`, PATCH `.../principal`) — zero regra de negócio no controller (AGENTS.md §3); enums JSON como string ("Feminino").
+
+### 2.4 Testes de integração contra PostgreSQL REAL (Testcontainers, ADR-014)
+**Data:** 2026-12-03
+
+- `PostgresFixture`: container `postgres:16` + **migrations aplicadas** (testa o esquema versionado de verdade); provider de DI com casos de uso reais.
+- **Cobertura:**
+  - `UnicidadeEmailTests`: dois usuários com mesmo e-mail em caixas diferentes → `DbUpdateException` na unique **case-insensitive**; **criação concorrente** (2 escopos em paralelo, mesmo e-mail) → exatamente 1 sucesso + 1 `ConflitoException`.
+  - `EnderecoPrincipalTests`: 2 principais direto no banco → viola índice parcial; troca via caso de uso → **exatamente 1 principal persistido**; exclusão de usuário → 0 endereços + 0 notificações (cascade, RN-15).
+  - `UsuariosApiTests` (WebApplicationFactory + ProblemDetails): 201 com CEP sem máscara; 409 com `title` PT e `traceId`; 400 sem endereço com `errors.enderecos`; 400 para idade 16 anos **menos 1 dia**; 422 no único endereço; PATCH principal atômico visível na leitura; paginação determinística por prefixo de e-mail (25 itens → 3 páginas de 10); 404 inexistente.
+- **Depuração (evidência de TDD funcionando):** 3 falhas iniciais → CEP de 9 dígitos no helper de teste (**pegue pelo validador do domínio, como esperado**) e asserção de páginas com pageSize errado; corrigidos.
+- **Evidência final:** `dotnet test Aniversarios.slnx` → **Aprovado: 48, Falha: 0** (35 unitários + 13 integração, 7 s).
+
+### 2.5 Pendências conhecidas da Fase 2
+- `ProducesResponseType` por endpoint no OpenAPI (documentar 400/404/409/422 por operação) — Fase 3/6, junto com o Swagger final.
+- Concurrency token/lock otimista no `updated_at` — desnecessário neste escopo; troca de principal já é protegida pela unique parcial.
+
