@@ -96,9 +96,8 @@ em [`PROGRESSO.md`](PROGRESSO.md); as decisões de design do frontend estão em
 
 Ver a seção “Decisões, alternativas e pendências” do [`../README.md`](../README.md):
 teste E2E de frontend ausente, renomeação dos commits para Conventional
-Commits, remoção do placeholder `TrabalhoFase1.cs` (sem registro no Worker;
-confirmado que nada o referencia, remoção aguardando um build do backend) e
-aviso pré-existente `NG0318` em `app.spec.ts`.
+Commits e aviso pré-existente `NG0318` em `app.spec.ts`. O placeholder
+`TrabalhoFase1.cs` foi removido (nada o referenciava).
 
 ## O que não foi possível recuperar
 
