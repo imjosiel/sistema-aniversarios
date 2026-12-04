@@ -27,7 +27,7 @@
   letter-spacing: -0.02em;
   padding: 0.4rem 0.6rem;
 }
-.rail .marca i { color: #9ac763; font-size: 1.2rem; }
+.rail .marca i { color: var(--cor-salvia); font-size: 1.2rem; }
 
 .menu {
   display: flex;
@@ -39,26 +39,26 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #c6cbd6;
+  color: var(--p-inv-muted);
   text-decoration: none;
   padding: 0.7rem 0.8rem;
   border-radius: 10px;
   font-weight: 500;
   transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
-.menu a:hover { background: var(--p-inv-surface); color: #fff; transform: translateX(2px); }
-.menu a.ativo { background: #2d3548; color: #fff; box-shadow: inset 3px 0 0 #9ac763; }
+.menu a:hover { background: var(--p-inv-surface); color: var(--p-inv-ink); transform: translateX(2px); }
+.menu a.ativo { background: var(--p-inv-active); color: var(--p-inv-ink); box-shadow: inset 3px 0 0 var(--cor-salvia); }
 
 .rail-pe {
   margin-block-start: auto;
-  border-block-start: 1px solid #333b4e;
+  border-block-start: 1px solid var(--p-inv-line);
   padding-block-start: 1rem;
   display: grid;
   gap: 0.6rem;
 }
 
 .usuario-chip {
-  color: #aeb5c4;
+  color: var(--p-inv-muted);
   font-size: 0.85rem;
   display: flex;
   align-items: center;
@@ -73,8 +73,8 @@
   gap: 0.5rem;
   inline-size: 100%;
   background: transparent;
-  color: #e3e6ed;
-  border: 1px solid #3c4458;
+  color: var(--p-inv-ink);
+  border: 1px solid var(--p-inv-border);
   border-radius: 10px;
   padding: 0.6rem 0.8rem;
   font: inherit;
@@ -83,7 +83,7 @@
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 .menu .sair:hover,
-.rail-pe .sair:hover { background: var(--p-inv-surface); border-color: #59637a; }
+.rail-pe .sair:hover { background: var(--p-inv-surface); border-color: var(--cor-salvia); }
 
 .workspace { min-inline-size: 0; display: flex; flex-direction: column; }
 

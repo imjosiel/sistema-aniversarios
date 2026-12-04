@@ -1,23 +1,61 @@
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
 
+/*
+ * Paleta de referência (Fase 12) — única fonte de verdade em CSS.
+ * Regra: só os 6 tons abaixo + branco (#FFFFFF) para superfícies. Todo o
+ * resto é derivado com color-mix()/opacidade a partir deles — nunca um
+ * matiz novo (nada de índigo, âmbar, lilás, azul-acinzentado ou bege).
+ * Espelho testável em TypeScript: src/app/core/theme/paleta.ts.
+ * Contrastes medidos (WCAG): #DAF1DE sobre #051F20 14,4 · sobre #0B2B26
+ * 12,7 · sobre #163832 10,7 · sobre #235347 7,3; #051F20 sobre #DAF1DE
+ * 14,4; #235347 sobre #DAF1DE 7,3. #8EB69B sobre #051F20 7,6, mas sobre
+ * #DAF1DE só 1,9 — por isso a sálvia nunca é texto pequeno sobre claro,
+ * só acento sobre escuro, borda, fundo e ícone decorativo.
+ */
 :root {
-  --p-bg: #DAF1DE;
+  /* Tons de referência (do mais escuro ao mais claro). */
+  --cor-escuro: #051F20;
+  --cor-profundo: #0B2B26;
+  --cor-musgo: #163832;
+  --cor-acento: #235347;
+  --cor-salvia: #8EB69B;
+  --cor-claro: #DAF1DE;
+
+  /* Semânticos derivados — só misturas dos 6 tons + branco. */
+  --p-bg: var(--cor-claro);
   --p-surface: #ffffff;
-  --p-ink: #051F20;
-  --p-muted: #235347;
-  --p-accent: #235347;
-  --p-accent-ink: #DAF1DE;
-  --p-inv-bg: #051F20;
-  --p-inv-surface: #222837;
-  --p-inv-ink: #DAF1DE;
-  --p-line: #dfe2e7;
-  --p-warm: #fbf3e6;
-  --p-danger: #b42318;
-  --p-success: #17603a;
+  --p-ink: var(--cor-escuro);
+  --p-muted: var(--cor-acento);
+  --p-accent: var(--cor-acento);
+  --p-accent-hover: var(--cor-musgo);
+  --p-accent-ink: var(--cor-claro);
+  --p-inv-bg: var(--cor-escuro);
+  --p-inv-surface: var(--cor-profundo);
+  --p-inv-active: var(--cor-musgo);
+  --p-inv-ink: var(--cor-claro);
+  --p-inv-muted: var(--cor-salvia);
+  --p-inv-line: color-mix(in srgb, var(--cor-salvia) 35%, var(--cor-escuro));
+  --p-inv-border: color-mix(in srgb, var(--cor-salvia) 45%, var(--cor-profundo));
+  --p-line: color-mix(in srgb, var(--cor-acento) 22%, var(--cor-claro));
+  --p-line-strong: color-mix(in srgb, var(--cor-acento) 40%, var(--cor-claro));
+  --p-chip-bg: color-mix(in srgb, var(--cor-salvia) 35%, var(--cor-claro));
+  --p-table-head-bg: color-mix(in srgb, var(--cor-claro) 55%, #ffffff);
+  --p-table-row-border: color-mix(in srgb, var(--cor-acento) 15%, #ffffff);
+  --p-table-row-hover: color-mix(in srgb, var(--cor-salvia) 18%, #ffffff);
+  --p-selection: var(--cor-salvia);
+  /*
+   * Exceções semânticas explícitas e restritas (só estados, nunca marca):
+   * --p-danger #B42318 é a ÚNICA cor fora da paleta — erro precisa ser
+   * inconfundível; verde-escuro para erro seria ambíguo com sucesso.
+   * --p-success usa a paleta (#235347). Atenção/info ficam no padrão do
+   * Aura (âmbar/azul), só em tags/toasts de estado.
+   */
+  --p-danger: #B42318;
+  --p-success: var(--cor-acento);
   --p-font: 'Instrument Sans', system-ui, sans-serif;
   --p-mono: 'DM Mono', ui-monospace, monospace;
   --p-radius: 14px;
-  --p-elev: 0 8px 24px -8px rgba(21, 27, 43, 0.22);
+  --p-elev: 0 8px 24px -8px rgba(5, 31, 32, 0.22);
 }
 
 * { box-sizing: border-box; }
@@ -45,7 +83,7 @@ p { margin: 0; }
   outline-offset: 2px;
 }
 
-::selection { background: #f5d9ae; color: var(--p-ink); }
+::selection { background: var(--p-selection); color: var(--p-ink); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -81,7 +119,7 @@ p { margin: 0; }
   transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 .p-button:not(.p-button-secondary):not(.p-button-danger):not(.p-text):hover {
-  background: #163832;
+  background: var(--p-accent-hover);
   transform: translateY(-2px);
   box-shadow: var(--p-elev);
 }
@@ -94,7 +132,7 @@ p { margin: 0; }
   border-radius: 10px;
   transition: transform 150ms ease, border-color 150ms ease;
 }
-.p-button-secondary:hover { transform: translateY(-2px); border-color: #b9c0cc; }
+.p-button-secondary:hover { transform: translateY(-2px); border-color: var(--p-line-strong); }
 
 .p-button-danger { background: var(--p-danger); border-color: var(--p-danger); border-radius: 10px; }
 
@@ -111,7 +149,7 @@ p { margin: 0; }
 
 .p-datatable { background: var(--p-surface); border: 1px solid var(--p-line); border-radius: var(--p-radius); overflow: hidden; }
 .p-datatable-thead > tr > th {
-  background: #f8f8f6;
+  background: var(--p-table-head-bg);
   color: var(--p-muted);
   font-size: 0.78rem;
   letter-spacing: 0.04em;
@@ -120,8 +158,8 @@ p { margin: 0; }
   inset-block-start: 0;
   z-index: 1;
 }
-.p-datatable-tbody > tr > td { border-color: #eceef1 !important; font-variant-numeric: tabular-nums; }
-.p-datatable-tbody > tr:hover { background: #fbf8f2; }
+.p-datatable-tbody > tr > td { border-color: var(--p-table-row-border) !important; font-variant-numeric: tabular-nums; }
+.p-datatable-tbody > tr:hover { background: var(--p-table-row-hover); }
 
 /* Densidade controlada: colunas secundárias saem em telas médias, ações ficam. */
 @media (max-width: 1180px) {
@@ -154,7 +192,7 @@ p { margin: 0; }
   min-inline-size: 2.5rem;
   padding: 0.35rem 0.6rem;
   border-radius: 999px;
-  background: var(--p-warm);
+  background: var(--p-chip-bg);
   color: var(--p-accent);
   font-weight: 600;
   font-size: 0.9rem;

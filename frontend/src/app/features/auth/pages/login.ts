@@ -20,29 +20,29 @@ import { AuthService, LoginResponse } from '../../../core/auth/auth.service';
       place-items: center;
       padding: 1.5rem;
       background:
-        radial-gradient(circle at 18% 22%, rgba(35, 83, 71, 0.18), transparent 34%),
-        radial-gradient(circle at 82% 78%, rgba(35, 83, 71, 0.16), transparent 38%),
-        linear-gradient(145deg, #031318 0%, #082123 58%, #051f20 100%);
+        radial-gradient(circle at 18% 22%, color-mix(in srgb, var(--cor-acento) 18%, transparent), transparent 34%),
+        radial-gradient(circle at 82% 78%, color-mix(in srgb, var(--cor-acento) 16%, transparent), transparent 38%),
+        linear-gradient(145deg, var(--cor-escuro) 0%, var(--cor-profundo) 58%, var(--cor-musgo) 100%);
     }
     .cartao {
       inline-size: min(100%, 26rem);
       padding: 2.4rem 2.2rem;
       border-radius: 18px;
-      background: rgba(218, 241, 222, 0.94);
+      background: color-mix(in srgb, var(--cor-claro) 94%, transparent);
       border: 1px solid rgba(255, 255, 255, 0.65);
-      box-shadow: 0 24px 60px -20px rgba(4, 8, 18, 0.65);
+      box-shadow: 0 24px 60px -20px rgba(5, 31, 32, 0.65);
       backdrop-filter: blur(10px);
       display: grid;
       gap: 1.25rem;
     }
-    .marca { display: flex; align-items: center; gap: 0.6rem; color: #235347; font-weight: 600; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; }
-    .marca i { color: #235347; font-size: 1.1rem; }
+    .marca { display: flex; align-items: center; gap: 0.6rem; color: var(--p-muted); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    .marca i { color: var(--p-muted); font-size: 1.1rem; }
     h1 { font-size: 2rem; letter-spacing: -0.032em; }
-    .descricao { color: #235347; }
+    .descricao { color: var(--p-muted); }
     .campo { display: grid; gap: 0.35rem; margin-block-end: 1rem; }
     .campo label { font-weight: 600; font-size: 0.88rem; }
-    .erro { color: #b42318; font-size: 0.82rem; }
-    .aviso { color: #235347; background: #daf1de; border-radius: 8px; padding: 0.65rem 0.8rem; font-size: 0.88rem; }
+    .erro { color: var(--p-danger); font-size: 0.82rem; }
+    .aviso { color: var(--p-muted); background: var(--cor-claro); border-radius: 8px; padding: 0.65rem 0.8rem; font-size: 0.88rem; }
     form p-button, form .p-button { inline-size: 100%; }
     @media (max-width: 560px) { .cartao { padding: 1.6rem 1.3rem; } }
   `,

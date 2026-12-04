@@ -568,3 +568,70 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   `geradoEmUtc`, 3 notificações `Enviado`, Outbox 0, filas `envio=0`/`dlq=0`;
   `/openapi/v1.json` com **15 operações**.
 
+---
+
+## Fase 12 — Padronização de cores (paleta completa) — CONCLUÍDA
+
+### 12.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** padronização das cores do frontend com os 6 tons de referência
+  `#051F20`, `#0B2B26`, `#163832`, `#235347`, `#8EB69B` e `#DAF1DE`. A Fase 11
+  tinha usado só 3 deles (`#DAF1DE`/`#051F20`/`#235347`); o restante do
+  frontend ainda usava verde-limão `#9ac763`, azul-acinzentados (`#222837`,
+  `#2d3548`, `#333b4e`, `#3c4458`, `#59637a`, `#c6cbd6`, `#aeb5c4`, `#e3e6ed`),
+  bege (`#fbf3e6`, `#f5d9ae`, `#fbf8f2`, `#f8f8f6`), cinzas frios (`#dfe2e7`,
+  `#eceef1`, `#b9c0cc`) e `theme-color #f6f5f1`. Todos foram removidos ou
+  remapeados para tokens da paleta.
+- **Contratos:**
+  - **Só os 6 hex + branco `#FFFFFF` para superfícies.** Qualquer outro valor
+    é mistura (`color-mix()`/opacidade) dos 6 tons — nunca um matiz novo.
+  - **Fonte de verdade:** `frontend/src/styles.css` (tokens `--cor-*` e
+    `--p-*` semânticos) espelhada em `frontend/src/app/core/theme/paleta.ts`
+    (`PALETA`, `ESCALA_PRIMARIA`, `contraste()`, `EXCECOES_SEMANTICAS`).
+  - **PrimeNG Aura:** `definePreset` em `app.config.ts` — `primary` e `green`
+    (sucesso) usam a escala da paleta; `surface` usa tintas da paleta;
+    `red` usa tintas do vermelho de erro. Tema claro fixo
+    (`darkModeSelector: false`) mantido.
+  - **Exceções semânticas explícitas e restritas (só estados, nunca marca):**
+    erro `#B42318` é a única cor fora da paleta — erro precisa ser
+    inconfundível; verde-escuro para erro seria ambíguo com sucesso.
+    Sucesso usa a paleta (`#235347`). Atenção/info ficam no âmbar/azul
+    padrão do Aura, só em tags/toasts de estado.
+  - **Contraste (WCAG, medido):** `#DAF1DE` sobre `#051F20` 14,4 · sobre
+    `#0B2B26` 12,7 · sobre `#163832` 10,7 · sobre `#235347` 7,3; `#051F20`
+    sobre `#DAF1DE` 14,4; `#235347` sobre `#DAF1DE` 7,3. `#8EB69B` sobre
+    `#051F20` 7,6, mas sobre `#DAF1DE` só 1,9 — por isso a sálvia nunca é
+    texto pequeno sobre claro.
+  - **`theme-color`:** `#051F20` — a primeira tela é o login escuro.
+- **Porquê:**
+  - A direção antiga (`.impeccable/direction-body.md`) falava em rail índigo,
+    canvas claro quente e acento âmbar; a paleta verde do Josiel substitui
+    índigo/âmbar/lilás como cor de marca, mas a estrutura é mantida
+    (densidade, hierarquia, cantos 12–16px, numerais tabulares, trilha de
+    etapas) — padronização de cor, não redesign.
+  - Tokens centralizados acabam com hex espalhado: depois desta fase, nenhum
+    arquivo de estilo fora de `styles.css`/`paleta.ts`/`app.config.ts`
+    contém cor literal (auditoria por `grep` em `frontend/src`).
+  - O teste de paleta foi escrito antes da implementação (vermelho
+    confirmado: módulo `./paleta` inexistente → verde com 5 testes).
+- **Evidência:** `npx ng test --watch=false` → **40/40** (35 existentes +
+  5 novos de `paleta.spec.ts`, 10 arquivos); `npx ng build` OK. Nenhum
+  teste existente foi enfraquecido ou removido. Aviso `NG0318`
+  (`[style.bottom]`) em `app.spec.ts` é pré-existente e não relacionado a
+  cores. Layout, copy, comportamento, rotas, lógica e backend inalterados.
+- **Documentação:** decisões de paleta, tokens, contraste e exceções
+  registradas em `DESIGN.md` (criado na raiz, conforme o finish do
+  Impeccable: "unreviewed and undocumented is unfinished").
+- **Registro das fases anteriores:** o log termina na Fase 9 — as Fases 10
+  e 11 existem só como commits, sem entrada neste arquivo. Nada foi
+  apagado; a lacuna fica registrada aqui.
+- **Commit:** `style: padronizar cores do frontend com a paleta verde`
+  (Conventional Commits puro, branch local `padronizar-cores-paleta`, sem
+  push/PR). A renomeação dos 13 commits da master para Conventional
+  Commits fica para depois desta fase, sem reescrever o histórico agora e
+  sem escopo `(fase-N)` em nenhum commit — só o padrão puro
+  (ex.: `feat: ...`, `fix: ...`, `style: ...`); o mapeamento exato será
+  confirmado antes de executar.
+
+
