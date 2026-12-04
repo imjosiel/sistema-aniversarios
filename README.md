@@ -1,50 +1,118 @@
-# Sistema de Usuários e Notificações de Aniversário
+# Usuários e Notificações de Aniversário
 
-Implementação do desafio técnico (Desenvolvedor Fullstack Pleno — .NET + Angular),
-guiada pela especificação na pasta raiz do repositório (`PRODUCT_SPEC.md`,
-`API_CONTRACT.md`, `DATA_MODEL.md`, `DECISIONS.md`, etc.). O registro do que foi
-feito, com o "como" e o "porquê", está em [`docs/PROGRESSO.md`](docs/PROGRESSO.md).
+Desafio fullstack .NET + Angular: CRUD de usuários/endereços, consulta ViaCEP e
+notificações diárias de aniversário por e-mail com RabbitMQ, Outbox e idempotência.
+A especificação está na pasta raiz; decisões e o histórico “como/porquê” estão em
+[`docs/PROGRESSO.md`](docs/PROGRESSO.md).
 
-## Estrutura (monorepo)
+## Subir tudo com um comando
 
-```
-Projeto/
-├── backend/            # solução .NET (API + Worker + testes)
-│   ├── src/
-│   │   ├── Api/            # endpoints HTTP (controllers finos, ProblemDetails)
-│   │   ├── Application/    # casos de uso
-│   │   ├── Domain/         # entidades e regras de negócio (sem dependências de infra)
-│   │   ├── Infrastructure/ # EF Core, PostgreSQL, RabbitMQ, SMTP, ViaCEP
-│   │   └── Worker/         # agendador + Outbox publisher + consumer
-│   └── tests/
-│       ├── UnitTests/      # regras de domínio (TDD)
-│       └── IntegrationTests/ # PostgreSQL real (Testcontainers), API, mensageria
-├── frontend/           # Angular 17+ com PrimeNG
-├── docker-compose.yml  # PostgreSQL 16, RabbitMQ 3, Mailpit (+ app nas próximas fases)
-└── .env.example        # variáveis de ambiente, sem segredos
-```
+### Pré-requisitos
 
-## Como subir a infraestrutura
+- Docker Desktop/Engine com Compose v2;
+- portas locais 4200, 5005, 5432, 5672, 1025, 8025 e 15672 livres;
+- não é necessário instalar .NET, Node, PostgreSQL, RabbitMQ ou Mailpit no host.
 
 ```bash
 cd Projeto
-copy .env.example .env     # Linux/macOS: cp .env.example .env
-docker compose up -d
+cp .env.example .env       # Windows: copy .env.example .env
+docker compose up --build  # ou acrescente -d para segundo plano
 ```
 
-| Serviço | Endereço |
+Na primeira subida, a API aguarda PostgreSQL/RabbitMQ saudáveis, aplica as
+migrations e cria um usuário fictício de demonstração. O Worker só inicia depois
+que `/health/ready` da API responde com sucesso. As senhas do exemplo são apenas
+para desenvolvimento local.
+
+### Acessos
+
+| Recurso | Endereço |
 |---|---|
-| PostgreSQL | `localhost:5432` (db `aniversarios`) |
-| RabbitMQ Management | http://localhost:15672 (usuário/senha do `.env`) |
-| Mailpit (caixa de e-mail simulada) | http://localhost:8025 (SMTP em `localhost:1025`) |
+| Frontend | http://localhost:4200 |
+| API | http://localhost:5005 |
+| OpenAPI JSON | http://localhost:5005/openapi/v1.json |
+| Scalar/Swagger UI | http://localhost:5005/scalar |
+| Health (liveness/readiness) | http://localhost:5005/health/live · `/health/ready` |
+| Mailpit | http://localhost:8025 |
+| RabbitMQ Management | http://localhost:15672 |
 
-Nesta etapa, API, Worker e frontend são executados localmente, fora do Compose;
-as imagens desses três processos e o seed entram na Fase 6. Com a API em
-Development, o OpenAPI fica em `/openapi/v1.json` e a UI Scalar em `/scalar`.
-O histórico de implementação e os comandos já verificados estão em
-`docs/PROGRESSO.md`.
+RabbitMQ usa `RABBITMQ_USER`/`RABBITMQ_PASSWORD` do `.env`. O Mailpit captura os
+e-mails; nenhuma mensagem é enviada a um provedor externo.
 
-## Como rodar os testes
+### Verificar o fluxo principal
+
+1. Abra o frontend e confira o usuário **Aniversariante da Demonstração**, nascido
+   há 30 anos no dia atual de `America/Sao_Paulo`.
+2. Em **Notificações**, clique em **Executar rotina agora** e confirme.
+3. Acompanhe o status na tabela e o e-mail no Mailpit. O assunto contém o nome.
+4. Execute novamente: a resposta informa que já foi processado, sem duplicar a
+   notificação ou o e-mail.
+
+Também é possível disparar pela API:
+
+```bash
+curl -X POST http://localhost:5005/api/v1/rotinas/aniversariantes/execucoes \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+O seed é reservado para demonstração (`aniversariante.seed@example.com`) e sua
+data é realinhada ao dia da inicialização da API. Desligue-o com
+`SEED_DADOS_DEMONSTRACAO=false` antes de inserir dados que queira preservar.
+
+### Parar ou reiniciar
+
+```bash
+docker compose down          # preserva os volumes
+# Recriar do zero (APAGA os dados deste projeto Compose):
+docker compose down -v
+docker compose up --build
+```
+
+As portas podem ser trocadas no `.env` (`API_PORT`, `FRONTEND_PORT`,
+`POSTGRES_PORT`, `RABBITMQ_PORT`, `RABBITMQ_MANAGEMENT_PORT`, `SMTP_PORT`,
+`MAILPIT_UI_PORT`). Todas são publicadas somente em `127.0.0.1` por padrão (não na
+LAN). `OPENAPI_EXPOR=false` desativa OpenAPI/Scalar no ambiente Production do Compose.
+
+## Desenvolvimento local (opcional)
+
+Pré-requisitos adicionais: **.NET SDK 10.0.404+**, **Node 22/npm 10** e
+`dotnet-ef` (a implementação usou 11.0.0).
+
+```bash
+cd Projeto
+docker compose up -d postgres rabbitmq mailpit
+cd backend
+# Carrega o .env no PowerShell e troca os hosts dos serviços por localhost:
+. ../scripts/Carregar-Env-Local.ps1
+
+dotnet ef database update --project src/Infrastructure --startup-project src/Infrastructure
+dotnet run --project src/Api
+```
+
+Em outro terminal, repita o carregamento do ambiente e execute o Worker:
+
+```powershell
+cd Projeto/backend
+. ../scripts/Carregar-Env-Local.ps1
+dotnet run --project src/Worker
+```
+
+Frontend:
+
+```bash
+cd Projeto/frontend
+npm ci
+npx ng serve
+```
+
+O `.npmrc` versionado usa `legacy-peer-deps=true`: PrimeNG 21 MIT declara peer do
+CDK 21, enquanto o projeto usa Angular/CDK 22. Essa combinação é deliberada e
+validada por testes e builds; não usar `--force`.
+
+## Testes e build
+
+Docker precisa estar ativo: os testes de integração sobem **PostgreSQL, RabbitMQ e
+Mailpit reais via Testcontainers**, não EF InMemory.
 
 ```bash
 cd Projeto/backend
@@ -54,17 +122,63 @@ cd ../frontend
 npm ci
 npx ng test --watch=false
 npx ng build
+
+# Auditorias executadas na revisão final:
+npm audit
+cd ../backend
+dotnet list Aniversarios.slnx package --vulnerable --include-transitive
 ```
 
-## Versões efetivamente utilizadas
+A pipeline [`.github/workflows/ci.yml`](.github/workflows/ci.yml) prevê os mesmos
+passos e o build das imagens. O estado de execuções locais fica registrado em
+`docs/PROGRESSO.md`; não se presume execução em um remoto inexistente.
 
-- .NET SDK 10 (LTS — atende ao mínimo ".NET 8 ou superior" do desafio)
-- Node.js v22 / npm 10; Angular 22.3; PrimeNG 21.1.10 (MIT)
-- Docker 29 / Compose v5
-- Imagens: `postgres:16`, `rabbitmq:3-management`, `axllent/mailpit`
+## Arquitetura e contratos
 
-## Regras do repositório
+```
+Angular + PrimeNG ── HTTP ──> ASP.NET Core API ──> PostgreSQL
+                                  │
+                         notificação + Outbox
+                         (mesma transação)
+                                  │
+Worker: publisher ──> RabbitMQ ──> consumer idempotente ──> SMTP/Mailpit
+   └─ scheduler diário (08:00, America/Sao_Paulo)
+```
 
-- Commits pequenos e descritivos, por fase/atividade.
-- Nenhum segredo versionado: `.env` está no `.gitignore`; apenas `.env.example` é commitado.
-- Erros da API em Problem Details (RFC 9457), com mensagens por campo em português.
+- Backend: .NET 10, EF Core/Npgsql, Domain sem infraestrutura, DTOs explícitos.
+- Frontend: Angular 22.3, PrimeNG 21.1.10 MIT, Reactive Forms e Nginx no container.
+- Infra: PostgreSQL 16, RabbitMQ 3 Management, Mailpit; migrations versionadas.
+- E-mail: HTML + texto, nome e idade; remetente e SMTP configuráveis.
+- ViaCEP: somente via proxy da API, timeout, cache de sucessos e fallback manual.
+- OpenAPI: 12 operações, parâmetros, códigos e exemplos de request/response.
+
+Principais endpoints: `/api/v1/usuarios`, endereços aninhados,
+`/api/v1/ceps/{cep}`, `/api/v1/notificacoes` e
+`/api/v1/rotinas/aniversariantes/execucoes`. Erros usam Problem Details em
+português, inclusive 429 do disparo manual. O corpo das requisições é limitado a
+1 MiB e a paginação a 100 itens.
+
+## Confiabilidade e operação
+
+- Unique `(usuario_id, ano)` + Outbox transacional impedem dual write e duplicidade
+  entre execução manual, agendada e concorrente.
+- Publisher usa `FOR UPDATE SKIP LOCKED`, publisher confirms, backoff e rescan.
+- Consumer usa lease, ACK após persistência, retry e DLQ após esgotar tentativas.
+- A entrega é **pelo menos uma vez**. Na janela ambígua entre aceitação SMTP e
+  persistência, um crash pode reenviar o e-mail; não se promete exactly-once SMTP.
+- Logs contêm IDs técnicos e resultados, sem corpo de e-mail ou connection string.
+- DLQ é observável no RabbitMQ Management; reprocessamento exige revisão manual da
+  causa e não há endpoint automático de reprocessamento.
+
+## Limites de segurança e escopo
+
+- **Aplicação de demonstração local, sem autenticação/autorização.** Não exponha à
+  Internet nem use dados reais. O rate limit do disparo manual (5/minuto por IP,
+  configurável) reduz abuso acidental, mas não autentica usuários.
+- CORS é fechado por padrão e restrito por `Cors__OrigensPermitidas`; no Compose o
+  Nginx faz proxy same-origin de `/api` para a API.
+- Credenciais vêm de `.env`/ambiente, nunca de `appsettings.json`. Os defaults do
+  `.env.example` não são segredos nem configuração de produção.
+- Não há métricas dedicadas nem tabela separada de execuções; a auditoria durável
+  é feita por notificação/Outbox, complementada pelos logs estruturados.
+- O cache ViaCEP é em memória por réplica e guarda somente sucessos.

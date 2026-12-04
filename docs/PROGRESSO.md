@@ -358,3 +358,73 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - Revisão final de OpenAPI/códigos de resposta, README de instalação do zero, segurança/dependências e CI.
 - Investigar o timeout transitório de abertura de conexão caso volte a ocorrer; os testes devem continuar íntegros e contra PostgreSQL real.
 
+---
+
+## Fase 6 — Verificação, Compose completo e segurança — CONCLUÍDA
+
+### 6.1 Imagens e inicialização do banco
+**Data:** 2026-12-04
+
+- Dockerfiles multi-stage para API e Worker (SDK 10.0 → ASP.NET 10.0) e para o frontend (Node 22 → Nginx 1.27 Alpine); `.dockerignore` veda bin/obj/node_modules/dist.
+- A API aplica migrations antes do readiness quando `Inicializacao__AplicarMigracoes=true`. `pg_advisory_lock` serializa réplicas; o Worker depende do health check da API. Seed é opt-in, atualiza apenas o usuário reservado e mantém um aniversariante do dia.
+- TDD: `InicializadorBancoDadosTests` confirmou seed repetido e **duas inicializações concorrentes sem duplicar** o usuário (constraint + advisory lock).
+
+### 6.2 Contratos HTTP, OpenAPI e segurança
+**Data:** 2026-12-04
+
+- OpenAPI mapeia as **12 operações** com `ProducesResponseType` por código; testado contra `/openapi/v1.json` e `/scalar`, incluindo exemplos concretos de request/response. Scalar fica ativado por `OpenApi__Expor` (default true no Compose para avaliação).
+- `TratadorGlobalExcecoes` passou a retornar `application/problem+json; charset=utf-8` com mensagens em português não escapadas e mapeou `BadHttpRequestException(413)` para **413 Problem Details sem detalhe interno** (regressão direta no middleware).
+- Rate limit no disparo manual: janela fixa configurável, por IP, **429 ProblemDetails** com `Retry-After`. A chave por IP limita abuso acidental, mas não é autenticação. Teste de integração confirma 202 → 429.
+- Limite de corpo de **1 MiB** no Kestrel; metadados 413 nos endpoints com corpo. Paginação continuou clampada em 100.
+- Teste anti-IDOR de integração: um endereço de outro usuário retorna 404 e permanece intacto.
+- Compose publica as portas apenas em `127.0.0.1` (não na LAN); Nginx adiciona `X-Content-Type-Options`, `X-Frame-Options` e `Referrer-Policy`, escuta IPv4+IPv6 e usa `/api` same-origin (evita necessidade de CORS na produção do avaliador).
+
+### 6.3 Smoke do zero em projeto Compose isolado
+**Data:** 2026-12-04 (executado às 01:32 America/Sao_Paulo)
+
+- Para não apagar o banco de desenvolvimento, a verificação usou `-p aniversarios-check`, volumes próprios e portas separadas (API 5105, frontend 4300, Postgres 54321, RabbitMQ 5673/15673, Mailpit 11025/18025). As portas 55432/55672 estavam em faixas reservadas do Windows (`netsh interface ipv4 show excludedportrange`); a correção foi escolher faixas livres, sem alterar a aplicação.
+- `docker compose up -d --build` subiu **api, worker, frontend, postgres, rabbitmq e mailpit todos healthy**.
+- Fluxo real através do Nginx (`127.0.0.1:4300`):
+  - seed `aniversariante.seed@example.com`, nascimento **1996-12-04**;
+  - primeira rotina → `novasNotificacoes: 1`; repetição → `novasNotificacoes: 0, jaProcessadas: 1`;
+  - notificação persistida **Enviado**, 1 tentativa; Mailpit antes=1/depois=1;
+  - assunto continha "Feliz anivers..." e "Aniversariante";
+  - query no PostgreSQL mostrou 1 usuário seed e 1 notificação `(ano=2026, status=2, tentativas=1)`.
+- Frontend de produção no Chromium: listagem e notificações renderizaram o seed e o status `Enviado`, **sem erros de console**.
+- Payload de 1.100.011 bytes em `/api/v1/usuarios` retornou `HTTP/1.1 413`, `Content-Type: application/problem+json; charset=utf-8` e título "Payload maior que o permitido."
+- Ao final, o projeto isolado foi removido com `docker compose -p aniversarios-check down -v`.
+
+### 6.4 Ambiente padrão com o banco de desenvolvimento preservado
+**Data:** 2026-12-04
+
+- `docker compose down` removeu apenas os contêineres antigos da infra; os volumes persistiram.
+- `docker compose up -d --build` subiu os **6 serviços healthy** nas portas padrão, publicadas em `127.0.0.1`: API 5005, frontend 4200, Postgres 5432, RabbitMQ 5672/15672, Mailpit 1025/8025.
+- `/health/ready` retornou **Healthy**, frontend HTTP 200, OpenAPI 12 operações.
+- Seed adicionado como `UsuarioId 2` (o usuário fictício anterior, `Josiel Teste da Silva`, permaneceu no volume), nascimento **1996-12-04**.
+- O **agendador identificou a execução pendente do dia na inicialização** ("Horário de hoje já passou... executando rotina pendente") e registrou **1 aniversariante, 1 nova notificação, 0 já processadas**. O consumer entregou ao Mailpit: `total: 1`, assunto "Feliz anivers... Aniversariante".
+- Frontend de produção em `127.0.0.1:4200` exibiu o usuário preservado e o seed; a tela de notificações mostrou as duas entradas `Enviado` (dados antigos + seed de hoje), **sem erros de console**.
+
+### 6.6 Auditoria, dependências e testes finais
+**Data:** 2026-12-04
+
+- `dotnet list Aniversarios.slnx package --vulnerable --include-transitive`: **nenhum pacote vulnerável**.
+- `npm audit`: **0 vulnerabilidades** após atualização do Vitest dev-dependency de 5.0.0 para **5.1.2** (advisories GHSA-qxg6-89mg-rqv8/GHSA-xp26-3454-mjgp); `npm audit --omit=dev` já estava 0.
+- Busca por padrões de secret/key/token privado no código versionado não encontrou correspondências; `.env` confirmado fora do índice (`git ls-files`).
+- `.npmrc` com `legacy-peer-deps=true` documenta a exceção PrimeNG 21 (MIT) + CDK 22; `npm ci` sem flags passou na imagem do Docker. Aviso de deprecação de `@primeng/themes`/`@angular/animations` ficou registrado como dívida técnica, não falha de build.
+- Corrigidos durante a verificação: peer dependency do `npm ci` na imagem; health check do Nginx em `127.0.0.1` + listen IPv6; mapeamento 413; serialização ProblemDetails; aviso obsoleto `RabbitMqBuilder()` no Testcontainers.
+- Suíte completa: as primeiras execuções da Fase 6 revelaram **timeouts transitórios de conexão** em fixtures paralelas (sem falha de asserção). Sem alterar testes de negócio, os fixtures foram serializados (`DisableTestParallelization`) e o timeout de conexão/comando Testcontainers definido em 60s. Execução final: **59/59 unitários + 31/31 integração = 90/90**; frontend **20/20** e `ng build` OK (669,57 kB inicial).
+- `docker compose config --quiet` válido; `.github/workflows/ci.yml` validado como YAML com jobs `backend`, `frontend` e `imagens`.
+
+### 6.7 Documentação final
+**Data:** 2026-12-04
+
+- README reescrito: subida de tudo com um comando, verificação do fluxo, reinício/reset, desenvolvimento local com helper `scripts/Carregar-Env-Local.ps1`, testes/auditoria, arquitetura, confiabilidade e limites de segurança.
+- ADRs 015–017 registradas (lease, PrimeNG 21/Angular 22, inicialização com advisory lock); pendências de versões removidas do DECISIONS.
+- Pipeline CI adicionada: backend com Testcontainers, frontend e build das imagens. Sem repositório remoto configurado, a execução no GitHub Actions não pode ser afirmada.
+
+### 6.8 Limitações conhecidas
+- Sem autenticação/autorização: aplicação para demonstração local; o rate limit não substitui auth.
+- Sem métricas dedicadas nem tabela de execuções; auditoria durável usa notificação/Outbox + logs.
+- DLQ exige revisão manual antes de reprocessar; não há endpoint automático.
+- OpenAPI/Scalar exposto no Compose por decisão de avaliação; desligável com `OPENAPI_EXPOR=false`.
+

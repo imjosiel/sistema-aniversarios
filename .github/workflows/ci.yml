@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore backend/Aniversarios.slnx
+      - name: Build
+        run: dotnet build backend/Aniversarios.slnx --no-restore
+      - name: Testes com PostgreSQL/RabbitMQ reais via Testcontainers
+        run: dotnet test backend/Aniversarios.slnx --no-build --verbosity normal
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar (usa .npmrc versionado)
+        working-directory: frontend
+        run: npm ci
+      - name: Testes
+        working-directory: frontend
+        run: npx ng test --watch=false
+      - name: Build
+        working-directory: frontend
+        run: npx ng build
+
+  imagens:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar Compose
+        run: cp .env.example .env && docker compose config --quiet
+      - name: Construir API, Worker e frontend
+        run: docker compose build api worker frontend

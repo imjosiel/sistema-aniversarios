@@ -1,3 +1,4 @@
+using Aniversarios.Application.Comum;
 using Aniversarios.Application.Usuarios;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,16 +18,22 @@ public class UsuariosController(
     AtualizarUsuario atualizar,
     ExcluirUsuario excluir) : ControllerBase
 {
-    /// <summary>Cria usuário com ao menos um endereço. 201 / 400 / 409.</summary>
+    /// <summary>Cria usuário com ao menos um endereço.</summary>
     [HttpPost]
+    [ProducesResponseType(typeof(UsuarioResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Criar([FromBody] UsuarioCriarRequest requisicao, CancellationToken cancellationToken)
     {
         var resposta = await criar.ExecutarAsync(requisicao, cancellationToken);
         return CreatedAtAction(nameof(ObterPorId), new { id = resposta.Id }, resposta);
     }
 
-    /// <summary>Lista paginada com filtros (nome, email, genero, mesAniversario). 200.</summary>
+    /// <summary>Lista paginada com filtros (nome, email, genero, mesAniversario).</summary>
     [HttpGet]
+    [ProducesResponseType(typeof(PaginacaoResponse<UsuarioResumoResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Listar(
         [FromQuery] int pagina = 1,
         [FromQuery] int tamanhoPagina = ListarUsuarios.TamanhoPaginaPadrao,
@@ -40,18 +47,27 @@ public class UsuariosController(
         return Ok(resposta);
     }
 
-    /// <summary>Detalha usuário com endereços. 200 / 404.</summary>
+    /// <summary>Detalha usuário com endereços.</summary>
     [HttpGet("{id:long}")]
+    [ProducesResponseType(typeof(UsuarioResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ObterPorId(long id, CancellationToken cancellationToken)
         => Ok(await obter.ExecutarAsync(id, cancellationToken));
 
-    /// <summary>Atualiza dados pessoais. 200 / 400 / 404 / 409.</summary>
+    /// <summary>Atualiza apenas dados pessoais; endereços têm endpoints próprios.</summary>
     [HttpPut("{id:long}")]
+    [ProducesResponseType(typeof(UsuarioResumoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status413PayloadTooLarge)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Atualizar(long id, [FromBody] UsuarioAtualizarRequest requisicao, CancellationToken cancellationToken)
         => Ok(await atualizar.ExecutarAsync(id, requisicao, cancellationToken));
 
-    /// <summary>Remove usuário (cascade de endereços e notificações). 204 / 404.</summary>
+    /// <summary>Remove usuário (cascade de endereços e notificações).</summary>
     [HttpDelete("{id:long}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Excluir(long id, CancellationToken cancellationToken)
     {
         await excluir.ExecutarAsync(id, cancellationToken);
