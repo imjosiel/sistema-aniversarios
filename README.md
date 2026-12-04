@@ -133,6 +133,12 @@ npm ci
 npx ng test --watch=false
 npx ng build
 
+# E2E com Playwright (diferencial §9.2): fluxo login → criar aniversariante
+# do dia → "Executar rotina agora" → "Enviado" + e-mail no Mailpit.
+# Precisa do stack no ar (`docker compose up -d` na raiz); o teste sobe o
+# `ng serve` sozinho e usa um e-mail único por execução.
+npx playwright test
+
 # Auditorias executadas na revisão final:
 npm audit
 cd ../backend
@@ -224,9 +230,10 @@ autenticação).
 
 Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
 
-- **Teste E2E de frontend ausente.** Não há fluxo Playwright/Cypress
-  (diferencial §9.2): o caminho login → criar usuário → rotina → “Enviado”
-  só é verificado manualmente e pelos testes unitários/de integração.
+- **Teste E2E de frontend (diferencial §9.2, Fase 14).** Fluxo Playwright
+  em `frontend/e2e/fluxo-aniversario.spec.ts`: login → criar usuário
+  aniversariante do dia → “Executar rotina agora” → “Enviado” + e-mail no
+  Mailpit; job `e2e` no CI, contra API e Worker subidos com o Compose.
 - **Renomear os commits da master para Conventional Commits.** Os 13 commits
   “Fase N” serão renomeados depois da Fase 12, sem reescrever o histórico
   antes disso e sem escopo `(fase-N)` em nenhum commit.
