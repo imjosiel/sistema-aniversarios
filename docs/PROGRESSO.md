@@ -824,3 +824,190 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   de cadastro); link de uma linha no README (seção de decisões);
   nenhum arquivo de código alterado (`git status` só com a doc, o README
   e o PROGRESSO).
+
+
+## Fase 13 — Correção de confiabilidade (problemas não previstos)
+
+**Data:** 2026-12-04
+
+Seis problemas que o desenho original não tinha previsto, todos na fronteira
+entre código e operação (o que acontece quando SMTP, broker ou DLQ falham de
+um jeito que o caminho feliz nunca exercita). Itens 1–5 corrigidos em código
+nesta fase; o item 6 ficou como pendência operacional documentada (13.6).
+Branch `fix/problemas-nao-previstos-confiabilidade`, um commit por item,
+Conventional Commits puros.
+
+### 13.1 Mensagens mortas com rastro (item 1)
+**Data:** 2026-12-04
+
+- **O que:** mensagem com JSON/schema inválido ou erro inesperado no consumer
+  era descartada para a DLQ só com log: nada ficava no banco e nada aparecia
+  nas métricas. Agora o consumer registra a mensagem em `mensagens_mortas`
+  (payload truncado em 4000 caracteres, motivo e correlação) ANTES do NACK,
+  nos dois caminhos (schema inválido e catch-all); se a persistência falhar,
+  apenas loga e segue com o NACK. Novo valor `MensagemInvalida` em
+  `ResultadoProcessamento` corrige também o NACK que faltava quando o schema
+  era incompatível (o retorno null anterior não casava nenhum case do switch
+  e a mensagem ficava sem ACK/NACK). `GET /api/v1/metricas` ganha o campo
+  `mensagensMortas` e `GET /api/v1/mensagens-mortas` lista o histórico
+  paginado (payload truncado em 500 caracteres), autenticado por JWT.
+- **Contratos:** registro antes do NACK (nada some sem rastro); falha ao
+  registrar não bloqueia o NACK nem derruba o consumer; mensagem morta
+  original permanece como evidência.
+- **Porquê:** sem rastro no banco, uma causa determinística (produtor com
+  schema errado) era invisível — só aparecia como volume na DLQ.
+- **Evidência:** testes `MensagensMortasTests` (integração, PostgreSQL +
+  RabbitMQ reais) e `MensagensMortasApiTests`; `MetricasApiTests` atualizado.
+- **Commit:** `c9f87d5 feat: registrar mensagens mortas e expor em metricas e listagem`
+  (SHA após o rebase sobre a master `09c3553`, que incluiu o merge da PR #3;
+  conteúdo idêntico ao commit original `b7aa350`).
+
+### 13.2 Retenção da Outbox (item 2)
+**Data:** 2026-12-04
+
+- **O que:** mensagens da Outbox marcadas como publicadas nunca eram
+  removidas e a tabela crescia sem limite. Nova opção `Outbox__RetencaoDias`
+  (default 30, documentada no `.env.example`):
+  `LimparPublicadasAntigasAsync` remove em lote (`ExecuteDeleteAsync`)
+  SOMENTE publicadas com `PublicadoEmUtc` mais antigo que N dias; pendentes
+  (`PublicadoEmUtc == null`) nunca entram no filtro, mesmo que antigas.
+  A limpeza roda em BackgroundService próprio (`LimpadorOutbox`, 1x/hora com
+  uma passada na inicialização), separado do `ProcessadorOutbox`: cadência
+  muito diferente e falha na limpeza não deve poluir o ciclo de publicação;
+  segue o padrão do Worker de um serviço por responsabilidade.
+- **Contratos:** só publicadas antigas saem; pendente antiga NUNCA é removida.
+- **Porquê:** retenção infinita é vazamento de disco lento; a limpeza não pode
+  competir com o publisher nem apagar o que ainda não foi publicado.
+- **Evidência:** `LimpezaOutboxTests` (integração, PostgreSQL real).
+- **Commit:** `68082d8 feat: limpar Outbox publicada antiga com retencao configuravel`
+  (SHA após o rebase sobre a master `09c3553`; conteúdo idêntico ao commit
+  original `67bd16b`).
+
+### 13.3 Timeout explícito no SMTP (item 3)
+**Data:** 2026-12-04
+
+- **O que:** `Rotina__LeaseMinutos=2` e nenhum timeout explícito no
+  `SmtpClient` — o default do MailKit é 120s, exatamente o lease. Um SMTP
+  lento travava o consumer até o lease expirar e outro consumer reclamar a
+  notificação. Agora `Smtp__TimeoutSegundos` (default 60, documentado no
+  `.env.example`) é aplicado a `SmtpClient.Timeout` (milissegundos), menor
+  que o lease: o envio lento vira falha transitória (exceção do remetente,
+  absorvida pela política de retry/backoff do consumer) em vez de travar o
+  consumer. A desconexão no `finally` não mascara mais a falha original
+  (ex.: timeout no envio): se `DisconnectAsync` falhar, a exceção é
+  ignorada de propósito — o resultado do envio já está decidido.
+- **Contratos:** timeout configurável, default 60s < lease de 2 min; falha =
+  exceção (política de retry continua sendo do consumer, não do remetente).
+- **Porquê:** o lease existe para recuperar crash, não para cobrir SMTP
+  lento; com timeout igual ao lease, a recuperação e a falha competiam na
+  mesma janela.
+- **Limitação registrada:** o `Timeout` do MailKit vale para as operações de
+  rede APÓS o socket conectar — greeting, autenticação, envio e desconexão.
+  O connect TCP em si (SYN sem resposta) NÃO é interrompido por ele, porque
+  o `Socket.Connect` não o respeita (FAQ do MailKit); nesse caso quem
+  interrompe é o `CancellationToken`.
+- **Evidência:** `SmtpEmailRemetenteTests` (unitário, sem container):
+  servidor "buraco negro" em `TcpListener` local que aceita o TCP e nunca
+  envia o greeting 220 — com `TimeoutSegundos=2` o envio falha em segundos,
+  não em 120s; teto de 30s no teste para não travar o CI se o timeout não
+  for aplicado. Validação de testes/build pelo CI (ver 13.7).
+- **Commit:** `82ff44d feat: timeout explicito no SMTP para envio lento nao travar o consumer`.
+
+### 13.4 Limite de reprocessamentos da DLQ (item 4)
+**Data:** 2026-12-04
+
+- **O que:** `ReprocessarNotificacaoAniversario` recriava o evento sem
+  limite; causa determinística gerava loop DLQ → reprocessa → falha → DLQ.
+  Novo campo `Reprocessamentos` (int, default 0) em `NotificacaoAniversario`,
+  com migration `20261204211500_AdicionaContadorReprocessamentos` escrita à
+  mão (sem `dotnet ef` nesta VM) + Designer + ModelSnapshot + mapeamento em
+  `NotificacaoAniversarioConfiguracao` (coluna `reprocessamentos`). O
+  contador é incrementado no mesmo claim atômico do reprocessamento e NÃO é
+  zerado — só `Tentativas` é. O limite (máximo 3,
+  `MaximoReprocessamentos`) é imposto no WHERE do claim, para duas chamadas
+  concorrentes não furarem o teto; acima dele o endpoint recusa com 422
+  (`RegraNegocioException`, mapeamento já existente no tratador global) e
+  mensagem em português: "Esta notificação já foi reprocessada 3 vezes. O
+  reprocessamento manual está esgotado."
+- **Contratos:** 1º, 2º e 3º reprocessamentos OK (novo evento, `Tentativas`
+  zeradas, contador 1/2/3); 4º recusado com 422 sem criar evento nem mexer
+  no contador; o contador sobrevive ao ciclo.
+- **Porquê:** reprocessamento manual é intervenção operacional, não retry
+  automático — sem teto, um operador (ou um script) reenfileira a mesma
+  causa determinística para sempre. O teto no WHERE (e não só numa leitura
+  prévia) é o que torna o limite correto sob concorrência.
+- **Evidência:** `ReprocessamentoApiTests`: teste novo com 3 reprocessamentos
+  seguidos (re-falhando a notificação entre eles, como o consumer faria) e
+  4º recusado com 422; o teste 202 existente passa a assertar
+  `Reprocessamentos=1`. Validação de testes/build e da migration pelo CI
+  (ver 13.7).
+- **Commit:** `06b8341 feat: limitar reprocessamento manual da DLQ a 3 vezes por notificacao`.
+
+### 13.5 Retry da conexão RabbitMQ até o cancelamento (item 5)
+**Data:** 2026-12-04
+
+- **O que:** `CriarConexaoAsync` tentava 6 vezes e lançava exceção; com o
+  broker ainda subindo, o Compose reiniciava o processo em loop. Agora
+  `RabbitMQ__TentativasConexao=0` (default) significa retentar
+  `BrokerUnreachableException` até o `cancellationToken` cancelar, com
+  backoff exponencial (base `RabbitMQ__IntervaloConexaoSegundos=2s`, teto
+  `RabbitMQ__IntervaloMaximoConexaoSegundos=30s`: 2s, 4s, 8s, 16s, 30s,
+  30s...); valor > 0 mantém o modo finito antigo. Fail-fast para erro de
+  autenticação/autorização ou de configuração: a decisão percorre a cadeia
+  inteira de `InnerException`, porque senha errada e vhost sem permissão
+  (403 ACCESS_REFUSED / 530 NOT_ALLOWED) chegam embrulhados em
+  `BrokerUnreachableException` — olhar só o tipo externo retentaria senha
+  errada para sempre. Erro de configuração do `ConnectionFactory` lança
+  antes do loop, sem retentar.
+- **Contratos:** broker inalcançável → retenta até o cancelamento (shutdown
+  gracioso continua funcionando: consumer e publisher passam o token de
+  shutdown); credencial/vhost errado → falha rápida, sem loop; modo finito
+  preservado para quem configurar `TentativasConexao > 0`.
+- **Porquê:** subir junto com o broker é o caso normal no Compose, não uma
+  exceção; desistir cedo transforma um atraso de segundos num loop de
+  restarts. O fail-fast existe porque retentar credencial errada não tem
+  nenhuma chance de sucesso — só queima log e atrasa o diagnóstico.
+- **Consequência tratada:** com retry infinito por default, chamadores de
+  request não podem usar a fábrica com o token da requisição — o health
+  check (`RabbitMqHealthCheck`) e as métricas (`MetricasMensageria`)
+  limitam o token a 10s (linked CTS): `/health/ready` responde Unhealthy e
+  `GET /api/v1/metricas` responde 502 em vez de travar com o broker fora.
+- **Evidência:** `RabbitMqFabricaConexoesTests` (integração): porta fechada
+  retenta além de 3,5s sem completar e respeita o cancelamento
+  (`OperationCanceledException`); modo finito lança `BrokerUnreachableException`
+  após N tentativas; credencial errada e vhost sem permissão, contra RabbitMQ
+  real (Testcontainers), falham em < 10s sem retentar (com intervalo de 5s e
+  6 tentativas, retentar levaria 25s+). Nenhum dublê/mock: o projeto não usa
+  esse padrão para a fábrica — os testes usam broker real e porta fechada.
+  Validação de testes/build pelo CI (ver 13.7).
+- **Commit:** `148b741 feat: retry de conexao RabbitMQ ate o cancelamento com fail-fast de autenticacao`.
+
+### 13.6 Pendência operacional — relógio do host (item 6, NÃO corrigido em código)
+**Data:** 2026-12-04
+
+- **O que ficou:** leases, backoff e o "hoje" da rotina dependem do relógio
+  da máquina; não há proteção contra skew em código. O host (e os
+  contêineres) precisa de NTP sincronizado — sem isso, um relógio adiantado
+  ou atrasado desloca o lease de 2 min, o backoff e a data de referência dos
+  aniversariantes. Item operacional, fora do escopo desta fase: documentado
+  aqui e no README, sem código.
+- **Porquê não foi feito em código:** skew de relógio não se corrige com
+  retry nem com lock — a correção é operacional (NTP no host). Detectar
+  skew em código (ex.: comparar com o relógio do banco) adicionaria uma
+  dependência de tempo externa ao fluxo e não estava no escopo do desafio.
+
+### 13.7 Validação — o que NÃO rodou localmente
+**Data:** 2026-12-04
+
+- **O que:** nesta VM não há .NET SDK nem Docker, então `dotnet test`,
+  `dotnet build` e `dotnet ef` NÃO rodaram localmente para nenhum item
+  desta fase. Os testes foram escritos no padrão do projeto (TDD: teste
+  antes do código, nos arquivos de teste do item) e a migration do item 4
+  foi escrita à mão seguindo o padrão das existentes.
+- **O que o CI precisa validar:** build + `dotnet test` (backend e frontend
+  inalterado); aplicar as migrations do zero (`20261204211500` após
+  `20261204210000`) e conferir que `reprocessamentos` é criado com default 0;
+  os testes novos — `SmtpEmailRemetenteTests` (unitário),
+  `ReprocessamentoApiTests` (limite 3 + 422), `RabbitMqFabricaConexoesTests`
+  (retry até cancelamento, fail-fast de autenticação) — e que nenhum teste
+  existente foi enfraquecido.
