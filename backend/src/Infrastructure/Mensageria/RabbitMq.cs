@@ -41,6 +41,13 @@ public sealed class OutboxOpcoes
     public int IntervaloSegundos { get; set; } = 5;
     public int TamanhoLote { get; set; } = 20;
     public int LeaseMinutos { get; set; } = 2;
+
+    /// <summary>
+    /// Retenção das mensagens JÁ PUBLICADAS (Outbox__RetencaoDias, em dias).
+    /// A limpeza remove só publicadas mais antigas que isso; pendentes NUNCA
+    /// são removidas, mesmo que antigas.
+    /// </summary>
+    public int RetencaoDias { get; set; } = 30;
 }
 
 /// <summary>Configuração do consumer (Consumidor__*).</summary>

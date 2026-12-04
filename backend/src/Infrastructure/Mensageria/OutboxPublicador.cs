@@ -89,6 +89,28 @@ public sealed class OutboxPublicador(
     }
 
     /// <summary>
+    /// Retenção da Outbox: delete em lote SÓ de publicadas mais antigas que
+    /// RetencaoDias. Pendentes (PublicadoEmUtc == null) nunca entram no filtro —
+    /// a intenção de publicar nunca é apagada por idade.
+    /// </summary>
+    public async Task<int> LimparPublicadasAntigasAsync(CancellationToken cancellationToken)
+    {
+        var retencaoDias = Math.Max(outbox.Value.RetencaoDias, 0);
+        var limite = RelogioLocal.AgoraUtc(clock).AddDays(-retencaoDias);
+
+        var removidas = await db.Outbox
+            .Where(m => m.PublicadoEmUtc != null && m.PublicadoEmUtc < limite)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        if (removidas > 0)
+            logger.LogInformation(
+                "Outbox: {Removidas} mensagem(ns) publicada(s) há mais de {Dias} dia(s) removida(s)",
+                removidas, retencaoDias);
+
+        return removidas;
+    }
+
+    /// <summary>
     /// Transação curta de claim: seleciona pendentes com SKIP LOCKED e marca
     /// proxima_tentativa = agora + lease. Commit libera os locks ANTES de publicar.
     /// </summary>
@@ -180,4 +202,11 @@ public interface IOutboxPublicador
 {
     /// <summary>Publica pendentes; retorna quantas mensagens foram publicadas.</summary>
     Task<int> PublicarPendentesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Remove em lote as mensagens JÁ PUBLICADAS há mais de RetencaoDias.
+    /// NUNCA remove pendentes (PublicadoEmUtc == null), mesmo que antigas.
+    /// Retorna quantas mensagens foram removidas.
+    /// </summary>
+    Task<int> LimparPublicadasAntigasAsync(CancellationToken cancellationToken);
 }
