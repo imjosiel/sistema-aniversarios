@@ -24,7 +24,7 @@ Projeto/
 └── .env.example        # variáveis de ambiente, sem segredos
 ```
 
-## Como subir (fase atual: apenas infraestrutura)
+## Como subir a infraestrutura
 
 ```bash
 cd Projeto
@@ -38,20 +38,28 @@ docker compose up -d
 | RabbitMQ Management | http://localhost:15672 (usuário/senha do `.env`) |
 | Mailpit (caixa de e-mail simulada) | http://localhost:8025 (SMTP em `localhost:1025`) |
 
-Swagger/OpenAPI, migrações e o fluxo completo entram nas próximas fases —
-acompanhe em `docs/PROGRESSO.md`.
+Nesta etapa, API, Worker e frontend são executados localmente, fora do Compose;
+as imagens desses três processos e o seed entram na Fase 6. Com a API em
+Development, o OpenAPI fica em `/openapi/v1.json` e a UI Scalar em `/scalar`.
+O histórico de implementação e os comandos já verificados estão em
+`docs/PROGRESSO.md`.
 
 ## Como rodar os testes
 
 ```bash
 cd Projeto/backend
-dotnet test
+dotnet test Aniversarios.slnx
+
+cd ../frontend
+npm ci
+npx ng test --watch=false
+npx ng build
 ```
 
 ## Versões efetivamente utilizadas
 
 - .NET SDK 10 (LTS — atende ao mínimo ".NET 8 ou superior" do desafio)
-- Node.js v22 / npm 10 (Angular 17+)
+- Node.js v22 / npm 10; Angular 22.3; PrimeNG 21.1.10 (MIT)
 - Docker 29 / Compose v5
 - Imagens: `postgres:16`, `rabbitmq:3-management`, `axllent/mailpit`
 

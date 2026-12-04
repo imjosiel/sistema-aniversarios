@@ -1,0 +1,54 @@
+<h1>Notificações de aniversário</h1>
+
+<div class="acoes-pagina">
+  <button pButton type="button" icon="pi pi-send" label="Executar rotina agora" [loading]="executando()" (click)="executarRotina()"></button>
+  <span class="dica">A rotina roda automaticamente todos os dias às 08:00 (America/Sao_Paulo).</span>
+</div>
+
+<div class="filtros">
+  <p-select [options]="opcoesStatus" placeholder="Status" [showClear]="true" ariaLabel="Filtrar por status"
+            (onChange)="status = $event.value ?? ''; filtrar()" styleClass="w-12rem" />
+  <p-datepicker [(ngModel)]="dataInicio" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Enviado a partir de"
+                ariaLabel="Data de envio inicial" (ngModelChange)="filtrar()" />
+  <p-datepicker [(ngModel)]="dataFim" dateFormat="dd/mm/yy" [showIcon]="true" placeholder="Enviado até"
+                ariaLabel="Data de envio final" (ngModelChange)="filtrar()" />
+  <button pButton type="button" severity="secondary" label="Recarregar" icon="pi pi-refresh" (click)="filtrar()"></button>
+</div>
+
+<p-table
+  [value]="notificacoes()"
+  [lazy]="true"
+  [totalRecords]="total()"
+  [rows]="tamanhoPagina()"
+  [rowsPerPageOptions]="[10, 20, 50]"
+  [loading]="carregando()"
+  (onLazyLoad)="aoPaginar($event)"
+  paginator
+  dataKey="id"
+>
+  <ng-template #header>
+    <tr>
+      <th>Usuário</th>
+      <th>E-mail</th>
+      <th>Ano</th>
+      <th>Status</th>
+      <th>Tentativas</th>
+      <th>Enviado em (UTC)</th>
+      <th>Erro</th>
+    </tr>
+  </ng-template>
+  <ng-template #body let-n>
+    <tr>
+      <td>{{ n.nomeUsuario }}</td>
+      <td>{{ n.emailUsuario }}</td>
+      <td>{{ n.ano }}</td>
+      <td><p-tag [value]="n.status" [severity]="severidade(n.status)" /></td>
+      <td>{{ n.tentativas }}</td>
+      <td>{{ n.dataEnvioUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
+      <td><span pTooltip="{{ n.erro }}" tooltipPosition="left">{{ n.erro ? (n.erro | slice: 0:40) + '…' : '—' }}</span></td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr><td colspan="7">Nenhuma notificação encontrada.</td></tr>
+  </ng-template>
+</p-table>

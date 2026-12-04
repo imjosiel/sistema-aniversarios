@@ -1,0 +1,100 @@
+@if (carregando()) {
+  <p>Carregando usuário…</p>
+} @else if (usuario(); as u) {
+  <div class="acoes-pagina">
+    <h1>Editar: {{ u.nome }} {{ u.sobrenome }}</h1>
+    <a pButton routerLink="/usuarios" severity="secondary" label="Voltar" icon="pi pi-arrow-left"></a>
+  </div>
+
+  <h2>Dados pessoais</h2>
+  <form [formGroup]="pessoal" (ngSubmit)="salvarPessoal()" class="painel">
+    <div class="linha-form">
+      <div class="campo">
+        <label for="nome">Nome</label>
+        <input id="nome" pInputText formControlName="nome" maxlength="100" />
+        @if (erroPessoal('nome'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="sobrenome">Sobrenome</label>
+        <input id="sobrenome" pInputText formControlName="sobrenome" maxlength="100" />
+        @if (erroPessoal('sobrenome'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+    </div>
+    <div class="linha-form">
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input id="email" pInputText formControlName="email" type="email" />
+        @if (erroPessoal('email'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="genero">Gênero</label>
+        <p-select id="genero" formControlName="genero" [options]="generos" placeholder="Selecione" />
+        @if (erroPessoal('genero'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="nascimento">Data de nascimento</label>
+        <p-datepicker id="nascimento" formControlName="dataNascimento" dateFormat="dd/mm/yy" [maxDate]="hoje" [showIcon]="true" />
+        @if (erroPessoal('dataNascimento'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+    </div>
+    <button pButton type="submit" label="Salvar dados pessoais" icon="pi pi-check" [loading]="salvando()"></button>
+  </form>
+
+  <h2>Endereços</h2>
+  <div class="acoes-pagina">
+    <span>{{ u.enderecos.length }} endereço(s) — o principal é usado nas entregas.</span>
+    <button pButton type="button" icon="pi pi-plus" label="Adicionar endereço" (click)="abrirNovoEndereco()"></button>
+  </div>
+
+  <p-table [value]="u.enderecos" dataKey="id">
+    <ng-template #header>
+      <tr>
+        <th>Principal</th>
+        <th>Logradouro</th>
+        <th>Número</th>
+        <th>Bairro</th>
+        <th>Cidade/UF</th>
+        <th>CEP</th>
+        <th>Ações</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-e>
+      <tr>
+        <td>
+          @if (e.principal) {
+            <p-tag value="Principal" severity="success" icon="pi pi-star" />
+          } @else {
+            <button pButton type="button" size="small" text severity="secondary" icon="pi pi-star" label="Tornar principal"
+                    pTooltip="Define este endereço como principal (troca atômica)" (click)="trocarPrincipal(e)"></button>
+          }
+        </td>
+        <td>{{ e.logradouro }}</td>
+        <td>{{ e.numero }}</td>
+        <td>{{ e.bairro }}</td>
+        <td>{{ e.cidade }}/{{ e.uf }}</td>
+        <td>{{ e.cep }}</td>
+        <td>
+          <button pButton type="button" size="small" severity="secondary" icon="pi pi-pencil" label="Editar" (click)="abrirEdicaoEndereco(e)"></button>
+          <button pButton type="button" size="small" severity="danger" icon="pi pi-trash" label="Remover" (click)="confirmarRemocao(e)"></button>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <p-dialog
+    [header]="dialogEndereco()?.modo === 'novo' ? 'Novo endereço' : 'Editar endereço'"
+    [modal]="true"
+    [visible]="dialogEndereco() !== null"
+    (visibleChange)="dialogEndereco.set(null)"
+    [style]="{ width: '560px' }"
+  >
+    <app-endereco-form />
+    <ng-template #footer>
+      <button pButton type="button" severity="secondary" label="Cancelar" (click)="dialogEndereco.set(null)"></button>
+      <button pButton type="button" label="Salvar endereço" [disabled]="endereco().formulario.invalid" (click)="confirmarEnderecoDialog()"></button>
+    </ng-template>
+  </p-dialog>
+} @else {
+  <p>Usuário não encontrado.</p>
+  <a pButton routerLink="/usuarios" label="Voltar para a listagem"></a>
+}

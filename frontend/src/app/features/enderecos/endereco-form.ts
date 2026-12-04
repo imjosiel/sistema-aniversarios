@@ -1,23 +1,22 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HttpErrorResponse } from '@angular/common/http';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 import { CepService } from '../../core/api/cep.service';
+import { Endereco, EnderecoRequest } from '../../core/api/usuarios';
+import { ErroApi } from '../../core/interceptors/erro-http.interceptor';
+import { cepValido, numeroEndereco, ufValida } from '../../shared/validators';
 
 /**
  * Formulário de endereço com preenchimento automático e EDITÁVEL (Fase 3 —
- * desafio §4.2/§4.3):
+ * desafio §4.2/§4.3), reutilizado no cadastro em duas etapas e nos diálogos de
+ * endereço da edição (Fase 5).
  *
  * - ao completar 8 dígitos do CEP, consulta o PROXY do backend (nunca o ViaCEP direto);
- * - indicador de carregamento enquanto aguarda (`consultandoCep`);
- * - CEP inexistente (404): mensagem clara, SEM apagar o que foi digitado;
- * - indisponibilidade (502): mensagem distinta e preenchimento manual liberado
- *   (os campos sempre ficam editáveis — o ViaCEP é auxílio, não autoridade);
+ * - indicador de carregamento; CEP inexistente (404) SEM apagar o digitado;
+ * - indisponibilidade (502) com preenchimento manual; campos sempre editáveis;
  * - anti-requisição repetida: `distinctUntilChanged` + cache local do CepService;
  * - campos vazios no retorno (CEPs rurais) preservam o que o usuário já digitou.
- *
- * Número e complemento são SEMPRE manuais (não vêm do ViaCEP).
  */
 @Component({
   selector: 'app-endereco-form',
@@ -33,19 +32,20 @@ export class EnderecoForm {
   readonly viaCepIndisponivel = signal(false);
   readonly mensagemCep = signal<string | null>(null);
 
+  /** Erros de validação devolvidos pela API, por campo (ex.: cep, numero). */
+  readonly errosDoServidor = signal<Record<string, string[]>>({});
+
   readonly formulario = this.fb.group({
-    cep: this.fb.control('', [Validators.required, Validators.pattern(/^\d{8}$/)]),
-    logradouro: this.fb.control('', Validators.required),
-    numero: this.fb.control('', [Validators.required, Validators.pattern(/^\d+$/)]),
-    complemento: this.fb.control(''),
-    bairro: this.fb.control('', Validators.required),
-    cidade: this.fb.control('', Validators.required),
-    uf: this.fb.control('', [Validators.required, Validators.pattern(/^[A-Za-z]{2}$/)]),
+    cep: ['', [Validators.required, cepValido()]],
+    logradouro: ['', [Validators.required, Validators.maxLength(150)]],
+    numero: ['', [Validators.required, numeroEndereco()]],
+    complemento: ['', Validators.maxLength(100)],
+    bairro: ['', [Validators.required, Validators.maxLength(100)]],
+    cidade: ['', [Validators.required, Validators.maxLength(100)]],
+    uf: ['', [Validators.required, ufValida()]],
   });
 
   constructor() {
-    // A consulta dispara somente quando o CEP chega a 8 dígitos E muda de valor:
-    // digitar parcialmente ou voltar ao mesmo CEP não gera requisição nova.
     this.formulario.controls.cep.valueChanges
       .pipe(
         map((valor) => valor.replace(/\D/g, '')),
@@ -54,6 +54,60 @@ export class EnderecoForm {
         takeUntilDestroyed(),
       )
       .subscribe((cep) => this.consultarCep(cep));
+  }
+
+  /** Carrega um endereço existente (edição) sem disparar consulta de CEP. */
+  preencherCom(endereco: Endereco): void {
+    this.formulario.patchValue(
+      {
+        cep: endereco.cep,
+        logradouro: endereco.logradouro,
+        numero: endereco.numero,
+        complemento: endereco.complemento ?? '',
+        bairro: endereco.bairro,
+        cidade: endereco.cidade,
+        uf: endereco.uf,
+      },
+      { emitEvent: false },
+    );
+  }
+
+  limpar(): void {
+    this.formulario.reset({}, { emitEvent: false });
+    this.errosDoServidor.set({});
+    this.mensagemCep.set(null);
+    this.cepInexistente.set(false);
+    this.viaCepIndisponivel.set(false);
+  }
+
+  /** Converte o estado do formulário para o contrato da API. */
+  paraRequest(): EnderecoRequest {
+    const v = this.formulario.getRawValue();
+    return {
+      cep: v.cep.replace(/\D/g, ''),
+      logradouro: v.logradouro.trim(),
+      numero: v.numero.trim(),
+      complemento: v.complemento?.trim() || null,
+      bairro: v.bairro.trim(),
+      cidade: v.cidade.trim(),
+      uf: v.uf.trim().toUpperCase(),
+      principal: false, // troca de principal é SEMPRE via PATCH (RN-04)
+    };
+  }
+
+  /** Mescla erros devolvidos pela API (ex.: "enderecos[0].cep" → "cep"). */
+  aplicarErrosServidor(erros: Record<string, string[]>): void {
+    this.errosDoServidor.set(erros);
+  }
+
+  /** Primeira mensagem de erro de um campo (validação local + servidor), em PT. */
+  erroDe(campo: 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf'): string | null {
+    const errosServidor = this.errosDoServidor()[campo];
+    if (errosServidor?.length) return errosServidor[0];
+
+    const errosLocais = this.formulario.controls[campo].errors;
+    if (!errosLocais) return null;
+    return errosLocais['required'] ?? errosLocais['cep'] ?? errosLocais['numero'] ?? errosLocais['uf'] ?? errosLocais['maxlength'] ?? 'Valor inválido.';
   }
 
   private consultarCep(cep: string): void {
@@ -75,13 +129,13 @@ export class EnderecoForm {
           { emitEvent: false }, // patch não deve disparar nova cadeia de consulta
         );
       },
-      error: (erro: HttpErrorResponse) => {
+      error: (erro: ErroApi) => {
         this.consultandoCep.set(false);
         // NENHUM campo é apagado em caso de falha (desafio §4.3).
         if (erro.status === 404) {
           this.cepInexistente.set(true);
           this.mensagemCep.set('CEP não encontrado. Verifique o número digitado ou preencha o endereço manualmente.');
-        } else if (erro.status === 502 || erro.status === 503 || erro.status === 0) {
+        } else if (erro.status === 502 || erro.status === 503) {
           this.viaCepIndisponivel.set(true);
           this.mensagemCep.set('Consulta de CEP indisponível no momento. Preencha o endereço manualmente.');
         } else if (erro.status === 400) {

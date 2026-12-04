@@ -42,6 +42,14 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
         {
             Status = status,
             Title = titulo,
+            // Motivo legível para o frontend exibir em toast/feedback (404/409/422).
+            Detail = exception switch
+            {
+                NaoEncontradoException n => n.Message,
+                ConflitoException c => c.Message,
+                RegraNegocioException r => r.Message,
+                _ => null,
+            },
             Instance = httpContext.Request.Path,
         };
         problema.Extensions["traceId"] = httpContext.TraceIdentifier;

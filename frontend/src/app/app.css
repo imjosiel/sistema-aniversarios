@@ -1,0 +1,80 @@
+.topo {
+  background: #1f2937;
+  padding: 0.5rem 1rem;
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.menu a {
+  color: #e5e7eb;
+  text-decoration: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+}
+
+.menu a.ativo,
+.menu a:hover {
+  background: #374151;
+  color: #fff;
+}
+
+.menu .marca {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+.conteudo {
+  max-width: 1200px;
+  margin: 1.25rem auto;
+  padding: 0 1rem;
+}
+
+/* Mensagens de validação junto ao campo (desafio §4.4) */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.campo label {
+  font-weight: 600;
+}
+
+.erro-texto {
+  color: #dc2626;
+  font-size: 0.85rem;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.acoes-pagina {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .menu a {
+    padding: 0.4rem 0.5rem;
+  }
+
+  .conteudo {
+    margin: 0.75rem auto;
+  }
+}
