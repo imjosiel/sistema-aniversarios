@@ -597,13 +597,17 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
     erro `#B42318` é a única cor fora da paleta — erro precisa ser
     inconfundível; verde-escuro para erro seria ambíguo com sucesso.
     Sucesso usa a paleta (`#235347`). Atenção/info ficam no âmbar/azul
-    padrão do Aura, só em tags/toasts de estado.
+    padrão do Aura, só em tags/toasts de estado — o âmbar distingue
+    "Pendente" de "Enviado" (verde da paleta); mapear "Pendente" para
+    sálvia/musgo confundiria com sucesso.
   - **Contraste (WCAG, medido):** `#DAF1DE` sobre `#051F20` 14,4 · sobre
     `#0B2B26` 12,7 · sobre `#163832` 10,7 · sobre `#235347` 7,3; `#051F20`
     sobre `#DAF1DE` 14,4; `#235347` sobre `#DAF1DE` 7,3. `#8EB69B` sobre
     `#051F20` 7,6, mas sobre `#DAF1DE` só 1,9 — por isso a sálvia nunca é
     texto pequeno sobre claro.
   - **`theme-color`:** `#051F20` — a primeira tela é o login escuro.
+    Branco `#FFFFFF` mantido nas superfícies porque dá contraste com o
+    fundo `#DAF1DE`.
 - **Porquê:**
   - A direção antiga (`.impeccable/direction-body.md`) falava em rail índigo,
     canvas claro quente e acento âmbar; a paleta verde do Josiel substitui
