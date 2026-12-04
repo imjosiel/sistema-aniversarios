@@ -19,7 +19,9 @@ numerais tabulares e trilha de etapas são mantidos — só a cor mudou.
 | Claro | `#DAF1DE` | Fundo da aplicação, texto sobre escuro |
 
 Regra: só estes 6 tons + branco (`#FFFFFF`) para superfícies (cartões,
-tabelas, campos). Todo o resto é mistura (`color-mix()`/opacidade) deles.
+tabelas, campos). O branco é mantido porque dá contraste com o fundo
+`#DAF1DE` e mantém as superfícies legíveis. Todo o resto é mistura
+(`color-mix()`/opacidade) deles.
 Nada de índigo, âmbar, lilás, azul-acinzentado ou bege como cor de marca —
 a paleta verde substitui o índigo/âmbar/lilás da direção antiga.
 
@@ -54,7 +56,9 @@ a paleta verde substitui o índigo/âmbar/lilás da direção antiga.
   ("Enviado", "Principal", "Dados salvos").
 - **Atenção/info — âmbar/azul padrão do Aura**, somente em tags/toasts de
   estado ("Pendente", avisos, chip de gênero). Não aparecem em superfícies
-  nem como acento.
+  nem como acento. O âmbar é mantido porque distingue "Pendente" de
+  "Enviado" (verde da paleta); mapear "Pendente" para sálvia/musgo
+  confundiria com sucesso.
 
 ## O que não muda
 
