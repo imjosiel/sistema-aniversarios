@@ -11,6 +11,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { Notificacao, NotificacoesService } from '../../../core/api/notificacoes';
+import { ErroApi } from '../../../core/interceptors/erro-http.interceptor';
 import { STATUS_NOTIFICACAO, paraDataIso } from '../../../shared/opcoes';
 
 /**
@@ -76,6 +77,36 @@ export class Notificacoes {
 
   severidade(status: Notificacao['status']): 'success' | 'warn' | 'danger' {
     return status === 'Enviado' ? 'success' : status === 'Pendente' ? 'warn' : 'danger';
+  }
+
+  /** DLQ: reenfileira um NOVO evento para uma notificação Falha (ADR-019). */
+  reprocessar(notificacao: Notificacao): void {
+    this.confirmacao.confirm({
+      header: 'Reprocessar notificação',
+      message: `Reenviar o e-mail para ${notificacao.nomeUsuario}? A mensagem morta permanece na DLQ como evidência; um novo evento será enfileirado.`,
+      icon: 'pi pi-refresh',
+      acceptLabel: 'Reprocessar',
+      rejectLabel: 'Cancelar',
+      accept: () => {
+        this.service.reprocessar(notificacao.id).subscribe({
+          next: () => {
+            this.mensagens.add({
+              severity: 'success',
+              summary: 'Reprocessamento enfileirado',
+              detail: `Novo evento criado para ${notificacao.nomeUsuario}.`,
+            });
+            this.filtrar();
+          },
+          error: (erro: ErroApi) => {
+            this.mensagens.add({
+              severity: 'warn',
+              summary: erro.titulo ?? 'Não foi possível reprocessar.',
+              detail: erro.detail,
+            });
+          },
+        });
+      },
+    });
   }
 
   /** Disparo sob demanda (§4.1) — 202 do backend não espera o envio terminar. */

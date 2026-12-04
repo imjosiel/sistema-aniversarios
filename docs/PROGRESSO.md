@@ -494,3 +494,52 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   (Testcontainers) sofreu timeout de conexão por contenção de recursos; com o
   Compose parado, a suíte completa passou 99/99. O Compose foi reerguido depois.
 
+---
+
+## Fase 8 — Reprocessamento da DLQ (política operacional) — CONCLUÍDA
+
+### 8.1 TDD — contrato e idempotência
+**Data:** 2026-12-04
+
+- **Vermelho confirmado:** testes escritos primeiro referenciavam
+  `ReprocessadoPor`, `ReprocessadoEmUtc` e `ReprocessarNotificacaoAniversario`
+  inexistentes (erros de compilação).
+- **Contratos:** `POST /api/v1/notificacoes/{id}/reprocessar` (JWT obrigatório) →
+  **202** `{notificacaoId, mensagemId, reprocessadoEmUtc}`; ausente → **404**;
+  status diferente de `Falha` → **422** ProblemDetails.
+- **Testes API (4):** Falha → status `Pendente`, `tentativas=0`, `erro=null`,
+  auditoria com o id do admin do claim `sub` e 1 Outbox pendente; Enviado → 422;
+  id ausente → 404; **duas chamadas concorrentes → uma única reinserção**.
+- **Teste E2E (Rabbit/Mailpit):** notificação Falha com mensagem antiga publicada
+  (equivalente à DLQ) → reprocesso com SMTP disponível → publisher → consumer →
+  e-mail recebido, status `Enviado`, `reprocessado_por` registrado e **nenhum
+  e-mail duplicado** após a janela de observação.
+
+### 8.2 Implementação
+**Data:** 2026-12-04
+
+- Novo caso de uso `ReprocessarNotificacaoAniversario` (Application): `UPDATE`
+  condicional atômico (claim já elegível ao consumer) + **nova MensagemOutbox na
+  mesma transação** (ADR-003) com novo `IdMensagem` e `dataReferencia` = dia local
+  atual; a mensagem morta original **permanece na DLQ** como evidência (ADR-019).
+- Migration `AdicionaReprocessamentoNotificacao`: `reprocessado_em_utc`
+  (timestamptz) e `reprocessado_por` (long, nullable) em notificacoes_aniversario.
+- Frontend: `NotificacoesService.reprocessar(id)`, botão **Reprocessar** somente
+  em linhas `Falha`, confirmação e toast; 2 testes novos de contrato HTTP.
+- OpenAPI passou a **14 operações** (teste de documentação com 202/422 do novo endpoint).
+- Suíte: **59/59 unitários + 45/45 integração = 104/104**; frontend **35/35**.
+
+### 8.3 Verificação na aplicação em execução
+**Data:** 2026-12-04
+
+- Compose rebuild/subida dos 6 serviços healthy; migration aplicada na inicialização.
+- Usuário `dlq.teste@example.com` via API (com JWT) e notificação `Falha` (ano 2030,
+  tentativas 2, erro "Falha SMTP simulada.") inserida no banco.
+- No navegador: login admin → **Notificações** → botão **Reprocessar** visível APENAS
+  na linha Falha → confirmação → toast "Reprocessamento enfileirado" → linha passou
+  a **Enviado**.
+- Query no PostgreSQL: `status=2`, `tentativas=1`, `erro` vazio,
+  `reprocessado_por=1` (id do admin do claim JWT) e `reprocessado_em_utc` preenchido.
+- Mailpit recebeu o assunto **"Feliz aniversário, DLQ Teste!"** — novo evento
+  publicado, consumido e entregue sem duplicidade.
+

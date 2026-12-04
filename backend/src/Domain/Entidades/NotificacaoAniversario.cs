@@ -30,6 +30,10 @@ public class NotificacaoAniversario
     /// </summary>
     public DateTime? ProcessandoAteUtc { get; private set; }
 
+    /// <summary>Auditoria do reprocessamento da DLQ (quem e quando reenfileirou o evento).</summary>
+    public DateTime? ReprocessadoEmUtc { get; private set; }
+    public long? ReprocessadoPor { get; private set; }
+
     public Usuario? Usuario { get; private set; }
 
     private NotificacaoAniversario() { } // EF Core

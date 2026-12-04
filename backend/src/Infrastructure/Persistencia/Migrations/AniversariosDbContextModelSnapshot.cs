@@ -227,6 +227,14 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamptz")
                         .HasColumnName("processando_ate_utc");
 
+                    b.Property<DateTime?>("ReprocessadoEmUtc")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("reprocessado_em_utc");
+
+                    b.Property<long?>("ReprocessadoPor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reprocessado_por");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");

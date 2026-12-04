@@ -24,8 +24,13 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
         var documento = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync()).RootElement;
         var paths = documento.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/notificacoes/{id}/reprocessar", out _));
         var operacoes = paths.EnumerateObject().Sum(p => p.Value.EnumerateObject().Count());
-        Assert.Equal(13, operacoes);
+        Assert.Equal(14, operacoes);
+
+        var reprocessar = paths.GetProperty("/api/v1/notificacoes/{id}/reprocessar").GetProperty("post");
+        Assert.True(reprocessar.GetProperty("responses").TryGetProperty("202", out _));
+        Assert.True(reprocessar.GetProperty("responses").TryGetProperty("422", out _));
 
         var criarUsuario = paths.GetProperty("/api/v1/usuarios").GetProperty("post");
         var respostasCriar = criarUsuario.GetProperty("responses");

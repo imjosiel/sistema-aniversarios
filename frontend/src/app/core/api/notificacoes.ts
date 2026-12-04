@@ -31,6 +31,13 @@ export interface RotinaExecutada {
   jaProcessadas: number;
 }
 
+/** Resposta do reprocessamento da DLQ (novo evento na Outbox). */
+export interface ReprocessarResponse {
+  notificacaoId: number;
+  mensagemId: string;
+  reprocessadoEmUtc: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class NotificacoesService {
   private readonly http = inject(HttpClient);
@@ -48,5 +55,10 @@ export class NotificacoesService {
   /** POST /api/v1/rotinas/aniversariantes/execucoes — 202 com contagens (padrão: hoje SP). */
   executarRotina(): Observable<RotinaExecutada> {
     return this.http.post<RotinaExecutada>('/api/v1/rotinas/aniversariantes/execucoes', {});
+  }
+
+  /** POST /api/v1/notificacoes/{id}/reprocessar — 202 com o id da nova mensagem. */
+  reprocessar(id: number): Observable<ReprocessarResponse> {
+    return this.http.post<ReprocessarResponse>(`/api/v1/notificacoes/${id}/reprocessar`, null);
   }
 }

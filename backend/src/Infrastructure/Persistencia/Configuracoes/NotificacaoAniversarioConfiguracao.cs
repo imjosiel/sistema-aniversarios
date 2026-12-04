@@ -24,6 +24,8 @@ public class NotificacaoAniversarioConfiguracao : IEntityTypeConfiguration<Notif
         builder.Property(n => n.DataEnvioUtc).HasColumnName("data_envio_utc").HasColumnType("timestamptz");
         builder.Property(n => n.Erro).HasColumnName("erro").HasColumnType("text");
         builder.Property(n => n.ProcessandoAteUtc).HasColumnName("processando_ate_utc").HasColumnType("timestamptz");
+        builder.Property(n => n.ReprocessadoEmUtc).HasColumnName("reprocessado_em_utc").HasColumnType("timestamptz");
+        builder.Property(n => n.ReprocessadoPor).HasColumnName("reprocessado_por");
 
         builder.HasOne(n => n.Usuario).WithMany()
             .HasForeignKey(n => n.UsuarioId)
