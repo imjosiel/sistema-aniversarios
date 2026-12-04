@@ -43,6 +43,9 @@ public static class InfraDependencyInjection
         // Hash de senha (diferencial JWT §9.2): BCrypt atrás da abstração da Application.
         services.AddSingleton<IVerificadorSenha, BcryptVerificadorSenha>();
 
+        // Métricas operacionais (OPERATIONS §4): profundidade das filas via Rabbit real.
+        services.AddScoped<IMetricasMensageria, MetricasMensageria>();
+
         // Fase 4: e-mail (MailKit), processador idempotente e publisher da Outbox.
         services.AddSingleton<IEmailRemetente, SmtpEmailRemetente>();
         services.AddScoped<ProcessarNotificacaoPendente>();

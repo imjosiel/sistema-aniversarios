@@ -216,6 +216,32 @@ public class FluxoCompletoTests(FluxoCompletoFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task Metricas_ComRabbitReal_ContagensEProfundidadesDisponiveis()
+    {
+        var provedor = fixture.CriarProvedor();
+        using var _ = provedor;
+        var consumidor = ActivatorUtilities.CreateInstance<ConsumidorNotificacoes>(provedor);
+        await consumidor.StartAsync(CancellationToken.None); // declara a topologia idempotentemente
+
+        try
+        {
+            using var escopo = provedor.CreateScope();
+            var metricas = await escopo.ServiceProvider.GetRequiredService<ObterMetricas>()
+                .ExecutarAsync(CancellationToken.None);
+
+            Assert.True(metricas.GeradoEmUtc > DateTime.UtcNow.AddMinutes(-1));
+            Assert.True(metricas.NotificacoesEnviadas >= 0);
+            Assert.True(metricas.OutboxPendentes >= 0);
+            Assert.True(metricas.FilaEnvio >= 0);
+            Assert.True(metricas.FilaDlq >= 0);
+        }
+        finally
+        {
+            await consumidor.StopAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>Mensagens do Mailpit FILTRADAS pelo destinatário do teste.</summary>
     private async Task<(int Total, string PrimeiroAssunto)> ConsultarMailpitAsync(string destinatario)
     {

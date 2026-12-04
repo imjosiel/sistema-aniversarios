@@ -543,3 +543,28 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - Mailpit recebeu o assunto **"Feliz aniversário, DLQ Teste!"** — novo evento
   publicado, consumido e entregue sem duplicidade.
 
+---
+
+## Fase 9 — Métricas operacionais — CONCLUÍDA
+
+### 9.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- `GET /api/v1/metricas` (JWT obrigatório) → `{geradoEmUtc, notificacoesPendentes,
+  notificacoesEnviadas, notificacoesFalhas, notificacoesAnoAtual, tentativasTotais,
+  outboxPendentes, idadeOutboxMaisAntigaSegundos, filaEnvio, filaDlq}` — nenhum
+  dado pessoal é exposto (OPERATIONS.md §4).
+- **Vermelho confirmado:** testes escritos antes da existência de
+  `IMetricasMensageria`/`ProfundidadesFilas`.
+- **Testes:** contagens do banco/Outbox + idade do evento mais antigo (12 min) e
+  profundidades stubadas 7/2; sem token → 401; integração com **RabbitMQ real** →
+  profundidades disponíveis e timestamp recente; OpenAPI passou a **15 operações**.
+- **Implementação:** `ObterMetricas` na Application com `IMetricasMensageria`
+  (DIP); `MetricasMensageria` na Infrastructure usa `QueueDeclarePassiveAsync`
+  (não cria filas nem consome mensagens) e falha com 502 se o broker estiver fora.
+- Suíte backend: **59/59 unitários + 48/48 integração = 107/107**; frontend
+  inalterado **35/35**.
+- Runtime no Compose rebuildado: sem token → **401**; com token → **200** com
+  `geradoEmUtc`, 3 notificações `Enviado`, Outbox 0, filas `envio=0`/`dlq=0`;
+  `/openapi/v1.json` com **15 operações**.
+
