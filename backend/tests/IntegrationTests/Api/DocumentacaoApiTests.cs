@@ -25,8 +25,9 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
         var paths = documento.GetProperty("paths");
         Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
         Assert.True(paths.TryGetProperty("/api/v1/notificacoes/{id}/reprocessar", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/metricas", out _));
         var operacoes = paths.EnumerateObject().Sum(p => p.Value.EnumerateObject().Count());
-        Assert.Equal(14, operacoes);
+        Assert.Equal(15, operacoes);
 
         var reprocessar = paths.GetProperty("/api/v1/notificacoes/{id}/reprocessar").GetProperty("post");
         Assert.True(reprocessar.GetProperty("responses").TryGetProperty("202", out _));

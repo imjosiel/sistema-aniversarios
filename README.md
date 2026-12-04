@@ -162,7 +162,9 @@ Worker: publisher ──> RabbitMQ ──> consumer idempotente ──> SMTP/Mai
 - Infra: PostgreSQL 16, RabbitMQ 3 Management, Mailpit; migrations versionadas.
 - E-mail: HTML + texto, nome e idade; remetente e SMTP configuráveis.
 - ViaCEP: somente via proxy da API, timeout, cache de sucessos e fallback manual.
-- OpenAPI: 14 operações, parâmetros, códigos e exemplos de request/response.
+- OpenAPI: 15 operações, parâmetros, códigos e exemplos de request/response.
+- Métricas: `GET /api/v1/metricas` (JWT) expõe contagens de notificações, Outbox
+  pendente/idade e profundidade das filas — sem dados pessoais.
 
 Principais endpoints: `/api/v1/usuarios`, endereços aninhados,
 `/api/v1/ceps/{cep}`, `/api/v1/notificacoes` e
@@ -196,6 +198,7 @@ português, inclusive 429 do disparo manual. O corpo das requisições é limita
   Nginx faz proxy same-origin de `/api` para a API.
 - Credenciais vêm de `.env`/ambiente, nunca de `appsettings.json`. Os defaults do
   `.env.example` não são segredos nem configuração de produção.
-- Não há métricas dedicadas nem tabela separada de execuções; a auditoria durável
+- Métricas são um snapshot sob demanda (`/api/v1/metricas`), não série temporal:
+  não há tabela separada de execuções nem exportação Prometheus. A auditoria durável
   é feita por notificação/Outbox, complementada pelos logs estruturados.
 - O cache ViaCEP é em memória por réplica e guarda somente sucessos.
