@@ -572,7 +572,7 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 
 ## Fase 10 — Correlação ponta a ponta — CONCLUÍDA
 
-> **Nota:** esta entrada foi reconstruída a partir do commit `71bc8ab`
+> **Nota:** esta entrada foi reconstruída a partir do commit `e7615f5`
 > (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
 > a tinha. Nenhuma evidência abaixo foi inventada: os números de testes são
 > os da mensagem do commit e não foram re-executados nesta reconstrução.
@@ -609,7 +609,7 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 
 ## Fase 11 — Ajustes finais de cor — CONCLUÍDA
 
-> **Nota:** esta entrada foi reconstruída a partir do commit `90482bb`
+> **Nota:** esta entrada foi reconstruída a partir do commit `8c4513b`
 > (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
 > a tinha. Nenhuma evidência abaixo foi inventada: o número de testes é o
 > da mensagem do commit e não foi re-executado nesta reconstrução.
