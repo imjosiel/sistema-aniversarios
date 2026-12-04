@@ -113,6 +113,11 @@ public sealed class RabbitMqFabricaConexoes(IOptions<RabbitMqOpcoes> opcoes) : I
             }
             catch (Exception ex) when (EhFalhaTransitoriaDeConexao(ex))
             {
+                // Cancelamento durante a tentativa pode vir embrulhado em
+                // BrokerUnreachableException: converte para OCE para o
+                // shutdown gracioso não virar erro no BackgroundService.
+                cancellationToken.ThrowIfCancellationRequested();
+
                 if (!ilimitado && tentativa >= maximoTentativas)
                     throw;
 
