@@ -1035,3 +1035,20 @@ Conventional Commits puros.
   em `DocumentacaoApiTests.cs:30`; demais 63 testes de integração verdes.
   Validação da correção pelo CI da PR #4 (nesta VM não há .NET SDK nem
   Docker — ver 13.7).
+
+### 13.9 Atualização da doc de system design após a Fase 13
+**Data:** 2026-12-04
+
+- **O que:** a seção 6 de `docs/SYSTEM_DESIGN.md` listava como pendências
+  os 5 itens resolvidos na Fase 13. Atualizada: §4.1 (retenção da Outbox,
+  30 dias), §4.4 (registro de mensagens mortas, timeout SMTP de 60s,
+  limite de 3 reprocessamentos, retry da conexão RabbitMQ) e §5 (métricas
+  passam a incluir mensagens mortas); §6 mantém como pendências só o
+  relógio/NTP, o E2E de frontend, a tela de mensagens mortas e o aviso
+  `NG0318`, e lista os 5 itens da Fase 13 como resolvidos.
+- **Contratos:** nenhum contrato de código muda — só documentação.
+- **Porquê:** a doc é o material da conversa técnica do desafio; uma
+  pendência já resolvida nela faria o avaliador perguntar por algo que
+  já está pronto.
+- **Evidência:** diff só em `docs/SYSTEM_DESIGN.md` + este registro;
+  conferido contra a master `8ebe6fa` (PR #4 mergeada).
