@@ -29,6 +29,22 @@
   margin-right: auto;
 }
 
+/* Botão Sair (diferencial JWT §9.2) — mesma família visual dos links do topo. */
+.menu .sair {
+  margin-left: auto;
+  background: transparent;
+  color: #e5e7eb;
+  border: 1px solid #4b5563;
+  border-radius: 6px;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.menu .sair:hover {
+  background: #374151;
+  color: #fff;
+}
+
 .conteudo {
   max-width: 1200px;
   margin: 1.25rem auto;

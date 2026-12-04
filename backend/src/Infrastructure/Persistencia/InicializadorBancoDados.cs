@@ -1,3 +1,4 @@
+using Aniversarios.Application.Auth;
 using Aniversarios.Domain.Comum;
 using Aniversarios.Domain.Entidades;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,9 @@ public static class InicializadorBancoDados
         bool semearDadosDemonstracao,
         DateOnly dataReferencia,
         ILogger? logger,
+        string? adminEmail,
+        string? adminSenha,
+        IVerificadorSenha verificadorSenha,
         CancellationToken cancellationToken)
     {
         await using var conexaoLock = new NpgsqlConnection(connectionString);
@@ -39,6 +43,8 @@ public static class InicializadorBancoDados
 
             if (semearDadosDemonstracao)
                 await SemearAsync(db, dataReferencia, logger, cancellationToken);
+
+            await SemearAdministradorAsync(db, adminEmail, adminSenha, verificadorSenha, logger, cancellationToken);
         }
         finally
         {
@@ -49,6 +55,50 @@ public static class InicializadorBancoDados
                 await comandoUnlock.ExecuteNonQueryAsync(CancellationToken.None);
             }
         }
+    }
+
+    /// <summary>
+    /// Admin inicial (JWT §9.2): credenciais vêm de `Auth:AdminEmail`/`Auth:AdminSenha`
+    /// (env). A senha é SEMPRE re-hashed na subida — trocar a variável de ambiente
+    /// atualiza o acesso; o valor em claro nunca é persistido.
+    /// </summary>
+    private static async Task SemearAdministradorAsync(
+        AniversariosDbContext db,
+        string? adminEmail,
+        string? adminSenha,
+        IVerificadorSenha verificadorSenha,
+        ILogger? logger,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(adminEmail) && string.IsNullOrWhiteSpace(adminSenha))
+            return; // sem admin configurado: login permanece desativado (falha sempre)
+
+        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminSenha))
+            throw new InvalidOperationException(
+                "Auth:AdminEmail e Auth:AdminSenha devem ser configurados juntos para o login funcionar.");
+
+        var email = adminEmail.Trim();
+        var normalizado = email.ToUpperInvariant();
+        var senhaHash = verificadorSenha.GerarHash(adminSenha);
+        var agoraUtc = DateTime.UtcNow;
+
+        var administrador = await db.Administradores
+            .SingleOrDefaultAsync(a => a.EmailNormalizado == normalizado, cancellationToken);
+
+        if (administrador is null)
+        {
+            administrador = new Administrador(email, senhaHash, agoraUtc);
+            db.Administradores.Add(administrador);
+        }
+        else
+        {
+            administrador.AtualizarSenha(senhaHash, agoraUtc);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger?.LogInformation(
+            "Administrador de acesso sincronizado. AdministradorId {AdministradorId}.",
+            administrador.Id);
     }
 
     private static async Task SemearAsync(

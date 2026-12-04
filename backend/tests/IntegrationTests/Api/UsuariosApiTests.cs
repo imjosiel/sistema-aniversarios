@@ -21,9 +21,11 @@ public class UsuariosApiTests : IDisposable
 
     public UsuariosApiTests(PostgresFixture fixture)
     {
-        _fabrica = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString));
+        AutenticacaoTeste.SemearAdministradorAsync(fixture).GetAwaiter().GetResult();
+        _fabrica = AutenticacaoTeste.Fabrica(fixture.ConnectionString);
         _cliente = _fabrica.CreateClient();
+        _cliente.DefaultRequestHeaders.Authorization =
+            new("Bearer", AutenticacaoTeste.TokenAsync(_fabrica).GetAwaiter().GetResult());
     }
 
     private static string EmailUnico(string prefixo) => $"{prefixo}-{Guid.NewGuid():N}@example.com";

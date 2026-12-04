@@ -428,3 +428,69 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - DLQ exige revisão manual antes de reprocessar; não há endpoint automático.
 - OpenAPI/Scalar exposto no Compose por decisão de avaliação; desligável com `OPENAPI_EXPOR=false`.
 
+---
+
+## Fase 7 — Autenticação JWT (diferencial §9.2) — CONCLUÍDA
+
+### 7.1 TDD — login e proteção de rotas (vermelho → verde)
+**Data:** 2026-12-04
+
+- **Vermelho confirmado:** `AuthApiTests` criado primeiro; compilou com erro de
+  pacote/namespace inexistente (`System.IdentityModel.Tokens.Jwt` ausente).
+- **Cenários:** login válido → 200 com `token`/`expiraEmUtc`; senha errada e e-mail
+  desconhecido → **401 GENÉRICO** ("Credenciais inválidas." — anti-enumeração);
+  campos ausentes → 400 com `errors.email`/`errors.senha`; rota protegida sem
+  token/adulterado/expirado → **401 ProblemDetails**; token válido → 200; login
+  excedendo limite → **429 ProblemDetails**.
+- **Contratos:**
+  - `POST /api/v1/auth/login` `{email, senha}` → `{token, expiraEmUtc}`;
+  - todas as rotas `/api/v1` exigem `Authorization: Bearer` (política Fallback —
+    exceções são `[AllowAnonymous]` explícito: login, health, OpenAPI/Scalar);
+  - JWT HMAC-SHA256 **algoritmo fixo** (`ValidAlgorithms`), issuer/audience/
+    expiração validados, clock skew 5s, segredo ≥32 caracteres com fail-fast;
+  - 401/403 do middleware também em `application/problem+json` em português.
+- **Domínio/aplicação:** entidade `Administrador` (e-mail normalizado único,
+  senha APENAS como hash) + `AutenticacaoException` (401) no Domain; caso de uso
+  `AutenticarAdministrador` na Application com `IVerificadorSenha` (BCrypt na
+  Infrastructure) e `IGeradorTokenAcesso` (implementado na Api) — dependências
+  apontam para dentro (ADR-001/ADR-007).
+- **Persistência:** migration `AdicionaAdministradores` com unique
+  `ix_administradores_email_normalizado_unico`; o admin inicial é sincronizado na
+  subida a partir de `Auth:AdminEmail`/`Auth:AdminSenha` (re-hash a cada boot;
+  trocar a env atualiza a senha; valor em claro nunca é persistido).
+- **Verde:** suíte completa **59/59 unitários + 40/40 integração = 99/99**.
+
+### 7.2 Frontend — login, guard e sessão
+**Data:** 2026-12-04
+
+- `AuthService` (token em **sessionStorage** — expira com a aba; nunca
+  localStorage), `tokenInterceptor` (anexa `Bearer`; 401 fora do login limpa a
+  sessão e redireciona para `/login` com `returnUrl`) e `authGuard` nas rotas
+  protegidas.
+- Tela **Entrar** com mensagem genérica "E-mail ou senha inválidos." e shell com
+  botão **Sair**; navegação principal escondida sem sessão.
+- **Testes (vitest):** 9 novos (login/interceptor/guard/tela) — **33/33**; build de
+  produção OK com chunk `login` lazy.
+
+### 7.3 OpenAPI e avaliador
+**Data:** 2026-12-04
+
+- Documento OpenAPI agora tem **13 operações** com esquema Bearer no nível do
+  documento (Scalar ganha botão **Authorize**); `/api/v1/auth/login` é anônima
+  por sobrescrita explícita. Teste de documentação atualizado e aprovado.
+- README documenta o fluxo do avaliador: login via UI ou `curl`, e uso de
+  `Authorization: Bearer`/`Authorize` nas demais chamadas.
+
+### 7.4 Verificação ponta a ponta no Compose
+**Data:** 2026-12-04
+
+- `docker compose up -d --build` subiu os 6 serviços healthy com as novas imagens.
+- Navegador real em `127.0.0.1:4200`: `/usuarios` sem sessão redirecionou para
+  `/login?returnUrl=%2Fusuarios`; senha errada exibiu a mensagem genérica; login
+  correto navegou para `/usuarios` com seed e botão Sair; **Sair** voltou ao login
+  com navegação escondida.
+- API direta: sem token → **401**; login → 200 com token; com token → **200**.
+- Durante uma das execuções da suíte com o Compose no ar, o fixture de E2E
+  (Testcontainers) sofreu timeout de conexão por contenção de recursos; com o
+  Compose parado, a suíte completa passou 99/99. O Compose foi reerguido depois.
+

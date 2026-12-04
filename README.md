@@ -41,19 +41,31 @@ e-mails; nenhuma mensagem é enviada a um provedor externo.
 
 ### Verificar o fluxo principal
 
-1. Abra o frontend e confira o usuário **Aniversariante da Demonstração**, nascido
-   há 30 anos no dia atual de `America/Sao_Paulo`.
-2. Em **Notificações**, clique em **Executar rotina agora** e confirme.
-3. Acompanhe o status na tabela e o e-mail no Mailpit. O assunto contém o nome.
-4. Execute novamente: a resposta informa que já foi processado, sem duplicar a
-   notificação ou o e-mail.
+1. Abra o frontend: a tela de **Entrar** aparece primeiro (JWT, diferencial §9.2).
+   Use as credenciais de demonstração do `.env`:
+   `admin@exemplo.local` / `senha_admin_local`.
+2. Abra o **Usuários** e confira o usuário **Aniversariante da Demonstração**,
+   nascido há 30 anos no dia atual de `America/Sao_Paulo`.
+3. Em **Notificações**, clique em **Executar rotina agora** e confirme.
+4. Acompanhe o status na tabela e o e-mail no Mailpit. O assunto contém o nome.
+5. Execute novamente: a resposta informa que já foi processado, sem duplicar a
+   notificação ou o e-mail. O botão **Sair** encerra a sessão.
 
-Também é possível disparar pela API:
+Pela API, obtenha o token e use `Authorization: Bearer <token>` em qualquer
+endpoint `/api/v1` (Swagger/Scalar também tem o botão **Authorize**):
 
 ```bash
+curl -X POST http://localhost:5005/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@exemplo.local","senha":"senha_admin_local"}'
+
 curl -X POST http://localhost:5005/api/v1/rotinas/aniversariantes/execucoes \
-  -H 'Content-Type: application/json' -d '{}'
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -d '{}'
 ```
+
+As credenciais acima são **apenas de demonstração local** (`AUTH_ADMIN_EMAIL`/
+`AUTH_ADMIN_PASSWORD`): troque-as em qualquer uso real. Falhas de login dão 401
+genérico (sem revelar o campo) e o login é rate-limited (anti-força bruta).
 
 O seed é reservado para demonstração (`aniversariante.seed@example.com`) e sua
 data é realinhada ao dia da inicialização da API. Desligue-o com
@@ -172,9 +184,12 @@ português, inclusive 429 do disparo manual. O corpo das requisições é limita
 
 ## Limites de segurança e escopo
 
-- **Aplicação de demonstração local, sem autenticação/autorização.** Não exponha à
-  Internet nem use dados reais. O rate limit do disparo manual (5/minuto por IP,
-  configurável) reduz abuso acidental, mas não autentica usuários.
+- **Aplicação de demonstração local.** Autenticação JWT está ativa (login
+  obrigatório; admin de demonstração em `AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD`),
+  mas o ambiente NÃO é configuração de produção: troque `JWT_SECRET` e as
+  credenciais do admin, e avalie cookies httpOnly/refresh tokens para uso real.
+- O rate limit por IP (login e disparo manual) reduz abuso, mas NÃO identifica
+  usuários nem substitui autorização por função.
 - CORS é fechado por padrão e restrito por `Cors__OrigensPermitidas`; no Compose o
   Nginx faz proxy same-origin de `/api` para a API.
 - Credenciais vêm de `.env`/ambiente, nunca de `appsettings.json`. Os defaults do
