@@ -141,6 +141,81 @@ public class FluxoCompletoTests(FluxoCompletoFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task Reprocessar_Falha_NovaMensagemNaOutbox_EntregaUmUnicoEmail()
+    {
+        var email = EmailUnico("reprocesso");
+        var usuarioId = await SemearAniversarianteAsync(email);
+
+        // Uma notificação Falha com mensagem antiga JÁ publicada (equivalente à mensagem
+        // que foi para DLQ). A DLQ permanece como evidência; o reprocesso cria NOVO evento.
+        long notificacaoId;
+        await using (var contexto = fixture.CriarContexto())
+        {
+            var notificacao = new NotificacaoAniversario(usuarioId, HojeLocal.Year);
+            notificacao.RegistrarFalha("Falha SMTP simulada.", DateTime.UtcNow);
+            contexto.NotificacoesAniversario.Add(notificacao);
+            await contexto.SaveChangesAsync();
+            notificacaoId = notificacao.Id;
+
+            var eventoAntigo = new EventoNotificacaoAniversario(
+                Guid.NewGuid(), notificacaoId, usuarioId, HojeLocal.Year,
+                HojeLocal.ToString("yyyy-MM-dd"), DateTime.UtcNow, EventoNotificacaoAniversario.VersaoAtual);
+            var mensagemAntiga = new MensagemOutbox(
+                EventoNotificacaoAniversario.TipoEvento, notificacaoId,
+                JsonSerializer.Serialize(eventoAntigo), DateTime.UtcNow);
+            mensagemAntiga.MarcarPublicado(DateTime.UtcNow);
+            contexto.Outbox.Add(mensagemAntiga);
+            await contexto.SaveChangesAsync();
+        }
+
+        var provedor = fixture.CriarProvedor(); // SMTP AGORA disponível
+        using var _ = provedor;
+        var consumidor = ActivatorUtilities.CreateInstance<ConsumidorNotificacoes>(provedor);
+        await consumidor.StartAsync(CancellationToken.None);
+
+        try
+        {
+            using var escopo = provedor.CreateScope();
+            var resposta = await escopo.ServiceProvider
+                .GetRequiredService<ReprocessarNotificacaoAniversario>()
+                .ExecutarAsync(notificacaoId, administradorId: 99, CancellationToken.None);
+
+            Assert.NotEqual(Guid.Empty, resposta.MensagemId);
+            var publicadas = await escopo.ServiceProvider.GetRequiredService<IOutboxPublicador>()
+                .PublicarPendentesAsync(CancellationToken.None);
+            Assert.True(publicadas >= 1);
+
+            var (total, assunto) = await Espera.AtéAsync(
+                TimeSpan.FromSeconds(30),
+                async () => await ConsultarMailpitAsync(email),
+                r => r.Total >= 1,
+                "e-mail do reprocessamento chegar no Mailpit");
+            Assert.Contains("Maria Silva", assunto);
+
+            var final = await Espera.AtéAsync(
+                TimeSpan.FromSeconds(15),
+                async () =>
+                {
+                    await using var contexto = fixture.CriarContexto();
+                    var n = await contexto.NotificacoesAniversario.AsNoTracking().SingleAsync(x => x.Id == notificacaoId);
+                    return (n.Status, n.Erro, n.ReprocessadoPor, n.Tentativas);
+                },
+                r => r.Status == StatusNotificacao.Enviado,
+                "notificação reprocessada ficar Enviado");
+            Assert.Null(final.Erro);
+            Assert.Equal(99, final.ReprocessadoPor);
+
+            await Task.Delay(TimeSpan.FromSeconds(6)); // janela para duplicata
+            var (totalFinal, _) = await ConsultarMailpitAsync(email);
+            Assert.Equal(1, totalFinal);
+        }
+        finally
+        {
+            await consumidor.StopAsync(CancellationToken.None);
+        }
+    }
+
     /// <summary>Mensagens do Mailpit FILTRADAS pelo destinatário do teste.</summary>
     private async Task<(int Total, string PrimeiroAssunto)> ConsultarMailpitAsync(string destinatario)
     {

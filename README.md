@@ -162,7 +162,7 @@ Worker: publisher ──> RabbitMQ ──> consumer idempotente ──> SMTP/Mai
 - Infra: PostgreSQL 16, RabbitMQ 3 Management, Mailpit; migrations versionadas.
 - E-mail: HTML + texto, nome e idade; remetente e SMTP configuráveis.
 - ViaCEP: somente via proxy da API, timeout, cache de sucessos e fallback manual.
-- OpenAPI: 12 operações, parâmetros, códigos e exemplos de request/response.
+- OpenAPI: 14 operações, parâmetros, códigos e exemplos de request/response.
 
 Principais endpoints: `/api/v1/usuarios`, endereços aninhados,
 `/api/v1/ceps/{cep}`, `/api/v1/notificacoes` e
@@ -179,8 +179,10 @@ português, inclusive 429 do disparo manual. O corpo das requisições é limita
 - A entrega é **pelo menos uma vez**. Na janela ambígua entre aceitação SMTP e
   persistência, um crash pode reenviar o e-mail; não se promete exactly-once SMTP.
 - Logs contêm IDs técnicos e resultados, sem corpo de e-mail ou connection string.
-- DLQ é observável no RabbitMQ Management; reprocessamento exige revisão manual da
-  causa e não há endpoint automático de reprocessamento.
+- DLQ é observável no RabbitMQ Management. Após revisar a causa, o botão **Reprocessar**
+  na tela de notificações (ou `POST /api/v1/notificacoes/{id}/reprocessar`, somente
+  com JWT) cria um **novo evento** na Outbox e registra quem reenfileirou. A mensagem
+  morta original permanece na DLQ como evidência — nada é apagado ou movido.
 
 ## Limites de segurança e escopo
 
