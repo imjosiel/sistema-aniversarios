@@ -38,7 +38,7 @@ Diferente de um CRUD isolado, o mecanismo combina Outbox transacional, RabbitMQ 
 
 ## Evidence on Hand
 
-- `README.md` com setup e comandos; `docs/PROGRESSO.md` com decisões, contratos e evidências das fases 1–10.
+- `README.md` com setup e comandos; `docs/PROGRESSO.md` com decisões, contratos e evidências das fases 1–12.
 - Repositório público: `https://github.com/imjosiel/sistema-aniversarios`.
 - Não há logotipo, fotografias de produto, depoimentos ou números de negócio fornecidos — não devem ser inventados.
 

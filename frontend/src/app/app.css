@@ -27,7 +27,7 @@
   letter-spacing: -0.02em;
   padding: 0.4rem 0.6rem;
 }
-.rail .marca i { color: #9ac763; font-size: 1.2rem; }
+.rail .marca i { color: var(--cor-salvia); font-size: 1.2rem; }
 
 .menu {
   display: flex;
@@ -39,26 +39,26 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: #c6cbd6;
+  color: var(--p-inv-muted);
   text-decoration: none;
   padding: 0.7rem 0.8rem;
   border-radius: 10px;
   font-weight: 500;
   transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
-.menu a:hover { background: var(--p-inv-surface); color: #fff; transform: translateX(2px); }
-.menu a.ativo { background: #2d3548; color: #fff; box-shadow: inset 3px 0 0 #9ac763; }
+.menu a:hover { background: var(--p-inv-surface); color: var(--p-inv-ink); transform: translateX(2px); }
+.menu a.ativo { background: var(--p-inv-active); color: var(--p-inv-ink); box-shadow: inset 3px 0 0 var(--cor-salvia); }
 
 .rail-pe {
   margin-block-start: auto;
-  border-block-start: 1px solid #333b4e;
+  border-block-start: 1px solid var(--p-inv-line);
   padding-block-start: 1rem;
   display: grid;
   gap: 0.6rem;
 }
 
 .usuario-chip {
-  color: #aeb5c4;
+  color: var(--p-inv-muted);
   font-size: 0.85rem;
   display: flex;
   align-items: center;
@@ -73,8 +73,8 @@
   gap: 0.5rem;
   inline-size: 100%;
   background: transparent;
-  color: #e3e6ed;
-  border: 1px solid #3c4458;
+  color: var(--p-inv-ink);
+  border: 1px solid var(--p-inv-border);
   border-radius: 10px;
   padding: 0.6rem 0.8rem;
   font: inherit;
@@ -83,7 +83,7 @@
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 .menu .sair:hover,
-.rail-pe .sair:hover { background: var(--p-inv-surface); border-color: #59637a; }
+.rail-pe .sair:hover { background: var(--p-inv-surface); border-color: var(--cor-salvia); }
 
 .workspace { min-inline-size: 0; display: flex; flex-direction: column; }
 
@@ -109,54 +109,10 @@
 
 .conteudo-login { inline-size: 100%; padding: 0; }
 
-/* Mensagens de validação junto ao campo (desafio §4.4). */
-.campo { display: flex; flex-direction: column; gap: 0.3rem; margin-block-end: 0.9rem; }
-.campo label { font-weight: 600; font-size: 0.88rem; }
-.erro-texto { color: var(--p-danger); font-size: 0.82rem; }
-
-.filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
-  margin-block-end: 1rem;
-  padding: 0.9rem;
-  background: var(--p-surface);
-  border: 1px solid var(--p-line);
-  border-radius: var(--p-radius);
-}
-
-.acoes-pagina {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  margin-block-end: 1.1rem;
-  flex-wrap: wrap;
-}
-
-.tabela-responsiva {
-  overflow: auto;
-  max-inline-size: 100%;
-  container-type: inline-size;
-  border-radius: var(--p-radius);
-}
-
-@container (width < 640px) {
-  .tabela-responsiva table, .tabela-responsiva thead, .tabela-responsiva tbody,
-  .tabela-responsiva tr, .tabela-responsiva th, .tabela-responsiva td { display: block; }
-  .tabela-responsiva thead { display: none; }
-  .tabela-responsiva tr { border: 1px solid var(--p-line); border-radius: 12px; margin-block-end: 0.75rem; padding: 0.5rem; }
-  .tabela-responsiva td { border: 0 !important; padding: 0.35rem 0.6rem; display: flex; justify-content: space-between; gap: 1rem; }
-  .tabela-responsiva td[data-label]::before {
-    content: attr(data-label);
-    color: var(--p-muted);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-weight: 600;
-  }
-}
+/* As classes compartilhadas de formulário/tabela (.campo, .erro-texto,
+   .filtros, .acoes-pagina, .tabela-responsiva, .rodape-etapa, .resumo,
+   .endereco) vivem em src/styles.css (global): o CSS daqui é encapsulado
+   no AppComponent e não alcança os componentes filhos. */
 
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }

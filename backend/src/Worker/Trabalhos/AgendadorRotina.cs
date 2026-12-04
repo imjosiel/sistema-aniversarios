@@ -8,7 +8,10 @@ namespace Aniversarios.Worker.Trabalhos;
 
 /// <summary>
 /// Agendador diário (ADR-013 — BackgroundService, sem dependência extra):
-/// - horário configurável (Rotina__Horario, padrão 08:00) no fuso Rotina__Timezone (RN-05);
+/// - horário configurável (Rotina__Horario, padrão 08:00) no fuso fixo do
+///   produto, America/Sao_Paulo (RN-05/ADR-006). A variável Rotina__Timezone
+///   existe na configuração e é registrada no log, mas é apenas informativa:
+///   o fuso não é configurável de ponta a ponta (ver docs/DECISOES.md);
 /// - reutiliza EXATAMENTE o caso de uso do disparo manual (desafio §5.1) — a
 ///   unique (usuario_id, ano) protege contra duplicidade em qualquer cenário;
 /// - reinicialização: se o horário de hoje já passou ao subir

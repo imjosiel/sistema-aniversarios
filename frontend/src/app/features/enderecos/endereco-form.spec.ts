@@ -136,4 +136,54 @@ describe('EnderecoForm', () => {
 
     http.verify();
   });
+
+  describe('erroDe (bug do "true")', () => {
+    it('não mostra erro antes do campo ser tocado', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      expect(componente.erroDe('cep')).toBeNull();
+      expect(componente.erroDe('logradouro')).toBeNull();
+    });
+
+    it('required vira "CEP é obrigatório.", nunca "true"', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      componente.formulario.controls.cep.markAsTouched();
+      expect(componente.erroDe('cep')).toBe('CEP é obrigatório.');
+    });
+
+    it('CEP com 7 dígitos usa a mensagem do validador customizado', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      componente.formulario.controls.cep.setValue('1234567');
+      componente.formulario.controls.cep.markAsTouched();
+      expect(componente.erroDe('cep')).toBe('O CEP deve conter 8 dígitos.');
+    });
+
+    it('número com letras e UF inválida usam mensagens em PT', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      componente.formulario.controls.numero.setValue('12A');
+      componente.formulario.controls.numero.markAsTouched();
+      expect(componente.erroDe('numero')).toBe('O número deve conter somente dígitos.');
+      componente.formulario.controls.uf.setValue('XX');
+      componente.formulario.controls.uf.markAsTouched();
+      expect(componente.erroDe('uf')).toBe('Informe uma sigla de UF válida.');
+    });
+
+    it('maxlength usa o requiredLength, nunca "[object Object]"', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      componente.formulario.controls.logradouro.setValue('x'.repeat(151));
+      componente.formulario.controls.logradouro.markAsTouched();
+      expect(componente.erroDe('logradouro')).toBe('Máximo de 150 caracteres.');
+    });
+
+    it('erro do servidor aparece mesmo sem o campo ter sido tocado', () => {
+      const { fixture } = configurar();
+      const componente = fixture.componentInstance;
+      componente.aplicarErrosServidor({ cep: ['CEP já cadastrado.'] });
+      expect(componente.erroDe('cep')).toBe('CEP já cadastrado.');
+    });
+  });
 });

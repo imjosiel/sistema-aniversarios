@@ -568,3 +568,177 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   `geradoEmUtc`, 3 notificações `Enviado`, Outbox 0, filas `envio=0`/`dlq=0`;
   `/openapi/v1.json` com **15 operações**.
 
+---
+
+## Fase 10 — Correlação ponta a ponta — CONCLUÍDA
+
+> **Nota:** esta entrada foi reconstruída a partir do commit `71bc8ab`
+> (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
+> a tinha. Nenhuma evidência abaixo foi inventada: os números de testes são
+> os da mensagem do commit e não foram re-executados nesta reconstrução.
+
+### 10.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** identificador de correlação ponta a ponta API → RabbitMQ →
+  consumer, com `X-Correlation-Id`, evento v1 compatível, logs e
+  ProblemDetails (diferencial §9.2).
+- **Contratos:**
+  - `CorrelacaoMiddleware` reaproveita o `X-Correlation-Id` recebido (opaco,
+    até 128 caracteres) ou gera um GUID; o valor fica em `HttpContext.Items`,
+    é devolvido no header da resposta e incluído como extensão
+    `correlationId` do ProblemDetails (`TratadorGlobalExcecoes`).
+  - O caso de uso `ExecutarRotinaAniversarios` recebe a correlação e a
+    grava no evento da Outbox; o evento `EventoNotificacaoAniversario`
+    ganhou o campo opcional `correlacaoId` (default `null`), mantendo
+    `versaoSchema = 1` — mensagens v1 antigas, sem correlação, continuam
+    válidas.
+  - O agendador, fora do HTTP, gera a própria correlação por execução e a
+    registra no log; o consumer registra a correlação do evento em cada
+    mensagem processada (ou `sem-correlacao` quando ausente).
+- **Porquê:** ligar uma requisição HTTP à mensagem da fila e ao e-mail
+  enviado, sem expor dados pessoais, para depurar o fluxo completo com um
+  único identificador.
+- **Evidência:** `CorrelacaoApiTests` (2 testes de integração): com header,
+  a correlação aparece na resposta **e** no payload da Outbox; sem header,
+  a API gera uma. `EventoNotificacaoAniversarioTests` (2 testes unitários)
+  cobrem o contrato do evento. Segundo a mensagem do commit, a suíte
+  estava em **111 testes backend e 35 frontend**.
+
+---
+
+## Fase 11 — Ajustes finais de cor — CONCLUÍDA
+
+> **Nota:** esta entrada foi reconstruída a partir do commit `90482bb`
+> (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
+> a tinha. Nenhuma evidência abaixo foi inventada: o número de testes é o
+> da mensagem do commit e não foi re-executado nesta reconstrução.
+
+### 11.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** ajustes finais de cor no frontend com a paleta
+  `#DAF1DE`/`#051F20`/`#235347` em todos os estilos, login atualizado,
+  tabelas claras e trilha de etapas.
+- **Contratos:**
+  - Fundo da aplicação `#DAF1DE`, texto/rail `#051F20` e acento `#235347`
+    como base comum dos estilos globais (`styles.css`), do login (fundo
+    escuro `#051f20`, cartão claro) e das tabelas (cabeçalho e linhas
+    claras, sem fundo escuro).
+  - A trilha de etapas do wizard e os estados de notificação passam a usar
+    o mesmo vocabulário visual de passos (etapa ativa escura sobre claro).
+  - Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts` é pré-existente e
+    não relacionado a cores.
+- **Porquê:** consistência visual da primeira versão entregue do frontend
+  antes da padronização completa da paleta (Fase 12), que depois estendeu
+  os 3 tons para os 6 tons de referência.
+- **Evidência:** segundo a mensagem do commit, **35 testes frontend
+  verdes**. Os estilos atuais confirmam os 3 tons como base
+  (`--p-bg: #DAF1DE`, `--p-ink: #051F20`, `--p-accent: #235347` em
+  `styles.css`, antes da Fase 12).
+
+---
+
+## Fase 12 — Padronização de cores (paleta completa) — CONCLUÍDA
+
+### 12.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** padronização das cores do frontend com os 6 tons de referência
+  `#051F20`, `#0B2B26`, `#163832`, `#235347`, `#8EB69B` e `#DAF1DE`. A Fase 11
+  tinha usado só 3 deles (`#DAF1DE`/`#051F20`/`#235347`); o restante do
+  frontend ainda usava verde-limão `#9ac763`, azul-acinzentados (`#222837`,
+  `#2d3548`, `#333b4e`, `#3c4458`, `#59637a`, `#c6cbd6`, `#aeb5c4`, `#e3e6ed`),
+  bege (`#fbf3e6`, `#f5d9ae`, `#fbf8f2`, `#f8f8f6`), cinzas frios (`#dfe2e7`,
+  `#eceef1`, `#b9c0cc`) e `theme-color #f6f5f1`. Todos foram removidos ou
+  remapeados para tokens da paleta.
+- **Contratos:**
+  - **Só os 6 hex + branco `#FFFFFF` para superfícies.** Qualquer outro valor
+    é mistura (`color-mix()`/opacidade) dos 6 tons — nunca um matiz novo.
+  - **Fonte de verdade:** `frontend/src/styles.css` (tokens `--cor-*` e
+    `--p-*` semânticos) espelhada em `frontend/src/app/core/theme/paleta.ts`
+    (`PALETA`, `ESCALA_PRIMARIA`, `contraste()`, `EXCECOES_SEMANTICAS`).
+  - **PrimeNG Aura:** `definePreset` em `app.config.ts` — `primary` e `green`
+    (sucesso) usam a escala da paleta; `surface` usa tintas da paleta;
+    `red` usa tintas do vermelho de erro. Tema claro fixo
+    (`darkModeSelector: false`) mantido.
+  - **Exceções semânticas explícitas e restritas (só estados, nunca marca):**
+    erro `#B42318` é a única cor fora da paleta — erro precisa ser
+    inconfundível; verde-escuro para erro seria ambíguo com sucesso.
+    Sucesso usa a paleta (`#235347`). Atenção/info ficam no âmbar/azul
+    padrão do Aura, só em tags/toasts de estado — o âmbar distingue
+    "Pendente" de "Enviado" (verde da paleta); mapear "Pendente" para
+    sálvia/musgo confundiria com sucesso.
+  - **Contraste (WCAG, medido):** `#DAF1DE` sobre `#051F20` 14,4 · sobre
+    `#0B2B26` 12,7 · sobre `#163832` 10,7 · sobre `#235347` 7,3; `#051F20`
+    sobre `#DAF1DE` 14,4; `#235347` sobre `#DAF1DE` 7,3. `#8EB69B` sobre
+    `#051F20` 7,6, mas sobre `#DAF1DE` só 1,9 — por isso a sálvia nunca é
+    texto pequeno sobre claro.
+  - **`theme-color`:** `#051F20` — a primeira tela é o login escuro.
+    Branco `#FFFFFF` mantido nas superfícies porque dá contraste com o
+    fundo `#DAF1DE`.
+- **Porquê:**
+  - A direção antiga (`.impeccable/direction-body.md`) falava em rail índigo,
+    canvas claro quente e acento âmbar; a paleta verde do Josiel substitui
+    índigo/âmbar/lilás como cor de marca, mas a estrutura é mantida
+    (densidade, hierarquia, cantos 12–16px, numerais tabulares, trilha de
+    etapas) — padronização de cor, não redesign.
+  - Tokens centralizados acabam com hex espalhado: depois desta fase, nenhum
+    arquivo de estilo fora de `styles.css`/`paleta.ts`/`app.config.ts`
+    contém cor literal (auditoria por `grep` em `frontend/src`).
+  - O teste de paleta foi escrito antes da implementação (vermelho
+    confirmado: módulo `./paleta` inexistente → verde com 5 testes).
+- **Evidência:** `npx ng test --watch=false` → **40/40** (35 existentes +
+  5 novos de `paleta.spec.ts`, 10 arquivos); `npx ng build` OK. Nenhum
+  teste existente foi enfraquecido ou removido. Aviso `NG0318`
+  (`[style.bottom]`) em `app.spec.ts` é pré-existente e não relacionado a
+  cores. Layout, copy, comportamento, rotas, lógica e backend inalterados.
+- **Documentação:** decisões de paleta, tokens, contraste e exceções
+  registradas em `DESIGN.md` (criado na raiz, conforme o finish do
+  Impeccable: "unreviewed and undocumented is unfinished").
+- **Registro das fases anteriores:** o log terminava na Fase 9 — as Fases 10
+  e 11 existiam só como commits, sem entrada neste arquivo. A lacuna foi
+  preenchida depois, com as entradas 10 e 11 reconstruídas a partir dos
+  commits e do código (marcadas como reconstruídas).
+- **Commit:** `style: padronizar cores do frontend com a paleta verde`
+  (Conventional Commits puro, branch local `padronizar-cores-paleta`, sem
+  push/PR). A renomeação dos 13 commits da master para Conventional
+  Commits fica para depois desta fase, sem reescrever o histórico agora e
+  sem escopo `(fase-N)` em nenhum commit — só o padrão puro
+  (ex.: `feat: ...`, `fix: ...`, `style: ...`); o mapeamento exato será
+  confirmado antes de executar.
+
+### 12.2 Correção dos formulários — bug do "true" e layout (mesma branch/PR)
+**Data:** 2026-12-04
+
+- **O que:** o "Novo usuário" mostrava um "true" perdido ao lado de cada
+  campo e label/input/erro na mesma linha, com o input estreito; o e-mail
+  quebrava no meio da palavra nas listagens de usuários e de notificações.
+- **Causa raiz 1:** `erroPessoal()`/`erroDe()` devolviam o valor cru do
+  erro do Angular — `Validators.required`/`email` retornam `true` e
+  `maxlength` retorna um objeto — e o template renderizava "true" (ou
+  "[object Object]"). Além disso o erro aparecia ao abrir o formulário
+  vazio, sem checar `touched`.
+- **Causa raiz 2:** `.campo`, `.erro-texto`, `.filtros`, `.acoes-pagina`
+  e `.tabela-responsiva` estavam em `app.css`, CSS encapsulado do
+  AppComponent, que não alcança os filhos; e `.rodape-etapa`, `.resumo`,
+  `.endereco`, `.carregando` e `.mensagem` não existiam em lugar nenhum.
+- **Contratos:** erro sempre string em PT (`mensagemErroValidacao` em
+  `shared/mensagens-erro.ts`: required → "X é obrigatório.", email →
+  "Informe um e-mail válido.", maxlength → "Máximo de N caracteres.",
+  validador customizado → a string que ele já devolve); erro local só
+  após `touched`, erro do servidor sempre; classes compartilhadas só em
+  `styles.css` (global), paleta da Fase 12 mantida; e-mail quebra só em
+  pontos naturais, datas `.mono` sem quebrar, larguras por tabela
+  (usuários: e-mail 26%; notificações: e-mail 22%, Enviado em 14%,
+  Ações 13%).
+- **Evidência:** `npx ng test --watch=false` → **60/60** (40 anteriores +
+  20 novos: 6 de `mensagens-erro.spec.ts`, 7 de `cadastro-usuario.spec.ts`,
+  6 de `erroDe` em `endereco-form.spec.ts`, 1 de `notificacoes.spec.ts`,
+  13 arquivos); `npx ng build` OK. O CSS compilado contém `.campo`
+  global em `display:flex; flex-direction:column`.
+- **Não verificado sem navegador:** o layout final em pixels (larguras
+  exatas das colunas e o alinhamento visual dos filtros) foi validado só
+  por código/build — conferir no `localhost:4200` antes de fechar o PR.
+
+
