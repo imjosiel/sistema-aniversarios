@@ -45,6 +45,11 @@ function largurasColunas(css: string, tabela: string): number[] {
 describe('Layout (select/datepicker e tabelas)', () => {
   const css = readFileSync(join(process.cwd(), 'src/styles.css'), 'utf8');
   const appCss = readFileSync(join(process.cwd(), 'src/app/app.css'), 'utf8');
+  const templatesAcoes = [
+    readFileSync(join(process.cwd(), 'src/app/features/usuarios/pages/lista-usuarios.html'), 'utf8'),
+    readFileSync(join(process.cwd(), 'src/app/features/usuarios/pages/editar-usuario.html'), 'utf8'),
+    readFileSync(join(process.cwd(), 'src/app/features/notificacoes/pages/notificacoes.html'), 'utf8'),
+  ];
 
   it('o host p-select/p-datepicker dentro de .campo é flex em linha, nunca block', () => {
     expect(css).not.toMatch(/\.campo[^{]*p-select[^{]*\{[^}]*display:\s*block/);
@@ -69,13 +74,17 @@ describe('Layout (select/datepicker e tabelas)', () => {
     expect(css).not.toMatch(/body\s*\{[^}]*overflow-x:\s*hidden/);
   });
 
+  it('as células viram cartões sem manter as larguras percentuais da tabela', () => {
+    expect(css).toMatch(/\.tabela-responsiva \.tabela-principal td\s*\{\s*inline-size:\s*auto/);
+  });
+
   it('o cabeçalho da tabela pode quebrar entre palavras (nada de nowrap no th)', () => {
     const regraTh = /\.tabela-principal th\s*\{[^}]*\}/.exec(css)?.[0] ?? '';
     expect(regraTh).not.toContain('white-space: nowrap');
     expect(regraTh).toContain('white-space: normal');
   });
 
-  it('as larguras das colunas somam 100% e o e-mail de notificações tem ao menos 25%', () => {
+  it('as larguras das colunas somam 100% e preservam espaço para os dados', () => {
     const usuarios = largurasColunas(css, 'tabela-usuarios');
     const notificacoes = largurasColunas(css, 'tabela-notificacoes');
     const enderecos = largurasColunas(css, 'tabela-enderecos');
@@ -85,9 +94,18 @@ describe('Layout (select/datepicker e tabelas)', () => {
     for (const larguras of [usuarios, notificacoes, enderecos]) {
       expect(larguras.reduce((soma, largura) => soma + largura, 0)).toBe(100);
     }
-    expect(notificacoes[1]).toBeGreaterThanOrEqual(25); // E-mail
-    expect(notificacoes[4]).toBeGreaterThanOrEqual(10); // Tentativas
+    expect(notificacoes[1]).toBeGreaterThanOrEqual(23); // E-mail
+    expect(notificacoes[2]).toBeGreaterThanOrEqual(6); // Ano
+    expect(notificacoes[4]).toBeGreaterThanOrEqual(11); // Tentativas
     expect(notificacoes[5]).toBeGreaterThanOrEqual(15); // Enviado em
+    expect(notificacoes[7]).toBeGreaterThanOrEqual(14); // Ações
+  });
+
+  it('mantém células de ações como table-cell e aplica flex apenas ao conteúdo', () => {
+    for (const template of templatesAcoes) {
+      expect(template).not.toMatch(/<td[^>]*class="acoes-linha"/);
+      expect(template).toMatch(/<td data-label="Ações">[\s\S]*?<div class="acoes-linha">/);
+    }
   });
 });
 
