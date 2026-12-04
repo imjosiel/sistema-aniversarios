@@ -708,4 +708,37 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   (ex.: `feat: ...`, `fix: ...`, `style: ...`); o mapeamento exato será
   confirmado antes de executar.
 
+### 12.2 Correção dos formulários — bug do "true" e layout (mesma branch/PR)
+**Data:** 2026-12-04
+
+- **O que:** o "Novo usuário" mostrava um "true" perdido ao lado de cada
+  campo e label/input/erro na mesma linha, com o input estreito; o e-mail
+  quebrava no meio da palavra nas listagens de usuários e de notificações.
+- **Causa raiz 1:** `erroPessoal()`/`erroDe()` devolviam o valor cru do
+  erro do Angular — `Validators.required`/`email` retornam `true` e
+  `maxlength` retorna um objeto — e o template renderizava "true" (ou
+  "[object Object]"). Além disso o erro aparecia ao abrir o formulário
+  vazio, sem checar `touched`.
+- **Causa raiz 2:** `.campo`, `.erro-texto`, `.filtros`, `.acoes-pagina`
+  e `.tabela-responsiva` estavam em `app.css`, CSS encapsulado do
+  AppComponent, que não alcança os filhos; e `.rodape-etapa`, `.resumo`,
+  `.endereco`, `.carregando` e `.mensagem` não existiam em lugar nenhum.
+- **Contratos:** erro sempre string em PT (`mensagemErroValidacao` em
+  `shared/mensagens-erro.ts`: required → "X é obrigatório.", email →
+  "Informe um e-mail válido.", maxlength → "Máximo de N caracteres.",
+  validador customizado → a string que ele já devolve); erro local só
+  após `touched`, erro do servidor sempre; classes compartilhadas só em
+  `styles.css` (global), paleta da Fase 12 mantida; e-mail quebra só em
+  pontos naturais, datas `.mono` sem quebrar, larguras por tabela
+  (usuários: e-mail 26%; notificações: e-mail 22%, Enviado em 14%,
+  Ações 13%).
+- **Evidência:** `npx ng test --watch=false` → **60/60** (40 anteriores +
+  20 novos: 6 de `mensagens-erro.spec.ts`, 7 de `cadastro-usuario.spec.ts`,
+  6 de `erroDe` em `endereco-form.spec.ts`, 1 de `notificacoes.spec.ts`,
+  13 arquivos); `npx ng build` OK. O CSS compilado contém `.campo`
+  global em `display:flex; flex-direction:column`.
+- **Não verificado sem navegador:** o layout final em pixels (larguras
+  exatas das colunas e o alinhamento visual dos filtros) foi validado só
+  por código/build — conferir no `localhost:4200` antes de fechar o PR.
+
 
