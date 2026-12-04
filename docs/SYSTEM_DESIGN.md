@@ -150,7 +150,7 @@ Regras que o fluxo impõe, com validação nos dois lados (frontend e backend):
 | | |
 |---|---|
 | **Risco** | Gravar no banco e publicar no broker são duas escritas sem atomicidade conjunta: o banco confirma e a publicação falha (evento perdido, aniversariante sem e-mail), ou a publicação vai e o banco dá rollback (evento fantasma). Retry simples não resolve, porque não se sabe em qual lado falhou. |
-| **Solução** | Transactional Outbox: a notificação e a mensagem nascem na mesma transação, na tabela `outbox`. Um publisher separado lê a tabela e publica no RabbitMQ. |
+| **Solução** | Transactional Outbox: a notificação e a mensagem nascem na mesma transação, na tabela `outbox`. Um publisher separado lê a tabela e publica no RabbitMQ. Mensagens já publicadas são limpas periodicamente (retenção configurável `Outbox__RetencaoDias`, padrão 30 dias); mensagens pendentes nunca são removidas. |
 | **Como resolve** | A intenção de notificar nunca se perde se o processo cair: ela está no banco, e o publisher retenta com backoff até confirmar. Publicar fora da transação foi a alternativa descartada. |
 
 ### 4.2 Entrega duplicada e redelivery → at-least-once + lease + unique (ADR-004, ADR-015, ADR-008)
@@ -174,8 +174,8 @@ Regras que o fluxo impõe, com validação nos dois lados (frontend e backend):
 | | |
 |---|---|
 | **Risco** | SMTP fora do ar, RabbitMQ instável ou mensagem malformada derrubam o processamento — ou, pior, derrubam o consumer inteiro e travam a fila para todos os usuários. |
-| **Solução** | Retry com backoff exponencial e jitter de ±20% (cap de 1h) no publisher; no consumer, falha transitória volta para a fila com atraso limitado por `MaxTentativas` (padrão 5); esgotadas as tentativas, a mensagem vai para a DLQ (`notificacoes.aniversario.dlq`); mensagem com schema inválido vai direto para a DLQ. Isolamento por mensagem: uma falha nunca derruba o consumer. |
-| **Como resolve** | Falhas transitórias se resolvem sozinhas com o tempo; falhas persistentes ficam observáveis na DLQ em vez de sumirem. O reprocessamento (botão na tela ou `POST /api/v1/notificacoes/{id}/reprocessar`) cria um **novo evento** na Outbox, com auditoria de quem e quando reenfileirou — a mensagem morta original permanece na DLQ como evidência, nada é apagado ou movido. |
+| **Solução** | Retry com backoff exponencial e jitter de ±20% (cap de 1h) no publisher; no consumer, falha transitória volta para a fila com atraso limitado por `MaxTentativas` (padrão 5); esgotadas as tentativas, a mensagem vai para a DLQ (`notificacoes.aniversario.dlq`); mensagem com schema inválido vai direto para a DLQ — e é registrada na tabela `mensagens_mortas` (payload, motivo, correlação), com contagem em `GET /api/v1/metricas` e listagem em `GET /api/v1/mensagens-mortas`, para não sumir só com um log. O envio de e-mail tem timeout explícito de 60s (`Smtp__TimeoutSegundos`), menor que o lease de 2 minutos, para travar dentro do lease. Na subida, a fábrica de conexão com o RabbitMQ retenta com backoff até o cancelamento, com fail-fast para erro de autenticação/configuração. Isolamento por mensagem: uma falha nunca derruba o consumer. |
+| **Como resolve** | Falhas transitórias se resolvem sozinhas com o tempo; falhas persistentes ficam observáveis na DLQ em vez de sumirem. O reprocessamento (botão na tela ou `POST /api/v1/notificacoes/{id}/reprocessar`) cria um **novo evento** na Outbox, com auditoria de quem e quando reenfileirou — a mensagem morta original permanece na DLQ como evidência, nada é apagado ou movido. O reprocessamento manual tem limite de 3 por notificação: acima disso, a API recusa com 422. |
 
 ### 4.5 Concorrência → claim atômico, SKIP LOCKED, advisory lock
 
@@ -225,7 +225,7 @@ Decisões conscientes, com o custo aceito de propósito:
 - **Outbox em vez de publicar direto.** Custa uma tabela, um publisher e latência de polling, em troca de nunca perder a intenção. Publicar fora da transação seria mais simples e mais rápido — e errado.
 - **Lease em vez de lock durante a rede.** Um lock segurado durante a chamada SMTP travaria o banco; o lease permite que outro worker assuma se o primeiro morrer, ao preço da janela de duplicata acima.
 - **Agendador como `BackgroundService`, sem Hangfire/Quartz.** Menos dependências para um único job diário; o custo é não ter dashboard de jobs nem retries sofisticados do scheduler — a idempotência cobre a recuperação.
-- **Métricas como snapshot sob demanda** (`GET /api/v1/metricas`): contagens de notificações, Outbox pendente/idade e profundidade das filas, sem PII. Não há série temporal nem exportação Prometheus: a auditoria durável é por notificação/Outbox, complementada pelos logs estruturados.
+- **Métricas como snapshot sob demanda** (`GET /api/v1/metricas`): contagens de notificações, Outbox pendente/idade, profundidade das filas e mensagens mortas, sem PII. Não há série temporal nem exportação Prometheus: a auditoria durável é por notificação/Outbox, complementada pelos logs estruturados.
 - **Token em `sessionStorage`, sem refresh token nem cookies httpOnly.** Adequado para demonstração local; para uso real, o README registra que é preciso avaliar cookies httpOnly/refresh tokens e autorização por função (o rate limit por IP não identifica usuários).
 - **Cache ViaCEP em memória por réplica.** Simples e suficiente para um nó; duas réplicas teriam caches independentes. Não é um problema no Compose de um nó.
 
@@ -233,18 +233,19 @@ Decisões conscientes, com o custo aceito de propósito:
 
 O que ficou aberto — escrito como pendência, não como resolvido:
 
-- **Mensagem de schema inválido sem rastro no banco.** Hoje ela vai para a DLQ só com log: não aparece na tela de notificações nem nas métricas. Há trabalho em andamento numa branch paralela para persistir o registro da mensagem morta e expô-lo nas métricas; até a escrita desta doc, nada disso estava mergeado na master.
-- **Outbox sem retenção.** Mensagens publicadas ficam na tabela para sempre. Há trabalho em andamento para limpeza periódica com retenção configurável; até a escrita desta doc, nada disso estava mergeado na master.
-- **Lease de 2 minutos vs. SMTP lento.** Não há timeout explícito configurado no remetente SMTP: se o servidor travar além do lease, outro consumer pode assumir e duplicar o envio. Há trabalho em andamento para um timeout menor que o lease; até a escrita desta doc, nada disso estava mergeado na master.
-- **Reprocessamento da DLQ sem limite.** Causa determinística gera loop DLQ → reprocessa → falha → DLQ. Há trabalho em andamento para um limite de reprocessamentos; até a escrita desta doc, nada disso estava mergeado na master.
 - **Relógio do contêiner.** Leases, backoff e o "hoje" dependem do relógio da máquina; não há proteção contra skew. Pendência operacional: o host precisa de NTP sincronizado.
-- **RabbitMQ fora na subida.** A fábrica de conexão tenta 6 vezes e desiste com exceção; o Compose reinicia o processo (`restart: unless-stopped`), então a recuperação é por restart em loop. Há trabalho em andamento para retry com backoff até o cancelamento (mantendo fail-fast para erro de autenticação); até a escrita desta doc, nada disso estava mergeado na master.
 - **Teste E2E de frontend ausente.** Não há fluxo Playwright/Cypress (diferencial §9.2): o caminho login → criar usuário → rotina → "Enviado" só é verificado manualmente e pelos testes unitários/de integração.
+- **Tela de mensagens mortas no frontend ausente.** O endpoint `GET /api/v1/mensagens-mortas` existe, sem UI.
 - **Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts`.** Pré-existente, sem relação com as decisões acima.
 
 Pendências já resolvidas e que **não** constam mais aqui: renomeação dos 13
 commits antigos para Conventional Commits (feita após a Fase 12, com force
-push e backup local) e remoção do placeholder `TrabalhoFase1.cs`.
+push e backup local); remoção do placeholder `TrabalhoFase1.cs`; e, na
+Fase 13, registro de mensagens de schema inválido no banco (tabela
+`mensagens_mortas`, com endpoint e contagem nas métricas), retenção da
+Outbox (limpeza periódica, 30 dias por padrão), timeout explícito de 60s
+no SMTP, limite de 3 reprocessamentos da DLQ e retry da conexão com o
+RabbitMQ até o cancelamento (com fail-fast para erro de autenticação).
 
 ## 7. Decisões e referências
 
