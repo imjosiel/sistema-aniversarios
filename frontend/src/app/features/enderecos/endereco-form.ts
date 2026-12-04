@@ -6,6 +6,7 @@ import { CepService } from '../../core/api/cep.service';
 import { Endereco, EnderecoRequest } from '../../core/api/usuarios';
 import { ErroApi } from '../../core/interceptors/erro-http.interceptor';
 import { cepValido, numeroEndereco, ufValida } from '../../shared/validators';
+import { mensagemErroValidacao } from '../../shared/mensagens-erro';
 
 /**
  * Formulário de endereço com preenchimento automático e EDITÁVEL (Fase 3 —
@@ -100,14 +101,28 @@ export class EnderecoForm {
     this.errosDoServidor.set(erros);
   }
 
-  /** Primeira mensagem de erro de um campo (validação local + servidor), em PT. */
+  /**
+   * Primeira mensagem de erro de um campo (validação local + servidor), em PT.
+   * Erro do servidor aparece mesmo sem o campo ter sido tocado; erro local
+   * só após `touched` — como no login. Nunca devolve booleano nem objeto
+   * (ver `mensagemErroValidacao`: `required` é `true`, `maxlength` é objeto).
+   */
   erroDe(campo: 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf'): string | null {
     const errosServidor = this.errosDoServidor()[campo];
     if (errosServidor?.length) return errosServidor[0];
 
-    const errosLocais = this.formulario.controls[campo].errors;
-    if (!errosLocais) return null;
-    return errosLocais['required'] ?? errosLocais['cep'] ?? errosLocais['numero'] ?? errosLocais['uf'] ?? errosLocais['maxlength'] ?? 'Valor inválido.';
+    const controle = this.formulario.controls[campo];
+    if (!controle.touched) return null;
+    const rotulos = {
+      cep: 'CEP',
+      logradouro: 'Logradouro',
+      numero: 'Número',
+      complemento: 'Complemento',
+      bairro: 'Bairro',
+      cidade: 'Cidade',
+      uf: 'UF',
+    } as const;
+    return mensagemErroValidacao(controle.errors, rotulos[campo]);
   }
 
   private consultarCep(cep: string): void {

@@ -12,6 +12,7 @@ import { EnderecoForm } from '../../enderecos/endereco-form';
 import { Usuario, UsuarioService } from '../../../core/api/usuarios';
 import { ErroApi } from '../../../core/interceptors/erro-http.interceptor';
 import { dataNascimentoValida } from '../../../shared/validators';
+import { mensagemErroValidacao } from '../../../shared/mensagens-erro';
 import { GENEROS, paraDataIso } from '../../../shared/opcoes';
 
 /**
@@ -137,12 +138,27 @@ export class CadastroUsuario {
     this.mensagens.add({ severity: 'warn', summary: erro.titulo, detail: 'Confira os campos destacados.' });
   }
 
+  /**
+   * Primeira mensagem de erro de um campo (validação local + servidor), em PT.
+   * Erro do servidor aparece mesmo sem o campo ter sido tocado (ele chega
+   * depois de uma tentativa de envio); erro local só após `touched` — como
+   * no login — para o formulário vazio não abrir cheio de "true"/erros.
+   * Nunca devolve booleano nem objeto: `required`/`email` do Angular são
+   * `true` e `maxlength` é um objeto — a tradução está em `mensagemErroValidacao`.
+   */
   erroPessoal(campo: 'nome' | 'sobrenome' | 'email' | 'genero' | 'dataNascimento'): string | null {
     const doServidor = this.errosPessoais()[campo];
     if (doServidor?.length) return doServidor[0];
 
-    const erros = this.pessoal.controls[campo].errors;
-    if (!erros) return null;
-    return erros['required'] ?? erros['email'] ?? erros['dataNascimento'] ?? erros['maxlength'] ?? 'Valor inválido.';
+    const controle = this.pessoal.controls[campo];
+    if (!controle.touched) return null;
+    const rotulos = {
+      nome: 'Nome',
+      sobrenome: 'Sobrenome',
+      email: 'E-mail',
+      genero: 'Gênero',
+      dataNascimento: 'Data de nascimento',
+    } as const;
+    return mensagemErroValidacao(controle.errors, rotulos[campo]);
   }
 }
