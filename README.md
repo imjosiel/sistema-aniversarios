@@ -210,7 +210,9 @@ As decisões técnicas, com o porquê e as alternativas descartadas, estão
 consolidadas em [`docs/DECISOES.md`](docs/DECISOES.md). O histórico
 “como/porquê” de cada fase está em [`docs/PROGRESSO.md`](docs/PROGRESSO.md),
 e as decisões de design do frontend (paleta, tokens, contraste e exceções
-semânticas) estão em [`DESIGN.md`](DESIGN.md).
+semânticas) estão em [`DESIGN.md`](DESIGN.md). O desenho do sistema, com
+diagramas, fluxos e o risco→solução de cada pedaço, está em
+[`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md).
 
 Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
 
