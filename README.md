@@ -160,7 +160,7 @@ Worker: publisher ──> RabbitMQ ──> consumer idempotente ──> SMTP/Mai
 - Infra: PostgreSQL 16, RabbitMQ 3 Management, Mailpit; migrations versionadas.
 - E-mail: HTML + texto, nome e idade; remetente e SMTP configuráveis.
 - ViaCEP: somente via proxy da API, timeout, cache de sucessos e fallback manual.
-- OpenAPI: 15 operações, parâmetros, códigos e exemplos de request/response.
+- OpenAPI: 16 operações, parâmetros, códigos e exemplos de request/response.
 - Métricas: `GET /api/v1/metricas` (JWT) expõe contagens de notificações, Outbox
   pendente/idade e profundidade das filas — sem dados pessoais.
 
@@ -214,6 +214,14 @@ semânticas) estão em [`DESIGN.md`](DESIGN.md). O desenho do sistema, com
 diagramas, fluxos e o risco→solução de cada pedaço, está em
 [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md).
 
+Correção de confiabilidade (Fase 13, detalhes em
+[`docs/PROGRESSO.md`](docs/PROGRESSO.md) §13): mensagens mortas com rastro
+e listagem (`GET /api/v1/mensagens-mortas`), retenção da Outbox
+(`Outbox__RetencaoDias`), timeout explícito no SMTP (`Smtp__TimeoutSegundos`),
+limite de 3 reprocessamentos manuais da DLQ (4º recusado com 422) e retry
+da conexão RabbitMQ até o cancelamento (0 = infinito, com fail-fast de
+autenticação).
+
 Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
 
 - **Teste E2E de frontend ausente.** Não há fluxo Playwright/Cypress
@@ -228,3 +236,9 @@ Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
   autorização por função, métricas apenas como snapshot sob demanda (sem
   série temporal nem Prometheus) e DLQ com revisão manual antes do
   reprocessamento.
+- **Relógio do host (NTP) — pendência operacional (Fase 13, item 6).**
+  Leases, backoff e o “hoje” da rotina dependem do relógio da máquina, sem
+  proteção contra skew em código; o host precisa de NTP sincronizado.
+- **Tela de mensagens mortas ausente.** O endpoint
+  `GET /api/v1/mensagens-mortas` existe (Fase 13, item 1), sem UI no
+  frontend para listar as mensagens mortas.

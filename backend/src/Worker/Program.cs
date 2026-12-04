@@ -14,6 +14,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // (podem ser separados depois sem mudar a lógica — tudo vem de AddInfrastructure).
 builder.Services.AddHostedService<AgendadorRotina>();
 builder.Services.AddHostedService<ProcessadorOutbox>();
+builder.Services.AddHostedService<LimpadorOutbox>();
 builder.Services.AddHostedService<ConsumidorNotificacoes>();
 
 var host = builder.Build();

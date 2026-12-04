@@ -26,8 +26,9 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
         Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
         Assert.True(paths.TryGetProperty("/api/v1/notificacoes/{id}/reprocessar", out _));
         Assert.True(paths.TryGetProperty("/api/v1/metricas", out _));
+        Assert.True(paths.TryGetProperty("/api/v1/mensagens-mortas", out _));
         var operacoes = paths.EnumerateObject().Sum(p => p.Value.EnumerateObject().Count());
-        Assert.Equal(15, operacoes);
+        Assert.Equal(16, operacoes);
 
         var reprocessar = paths.GetProperty("/api/v1/notificacoes/{id}/reprocessar").GetProperty("post");
         Assert.True(reprocessar.GetProperty("responses").TryGetProperty("202", out _));
@@ -49,6 +50,10 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
 
         var cep = paths.GetProperty("/api/v1/ceps/{cep}").GetProperty("get");
         Assert.True(cep.GetProperty("responses").TryGetProperty("502", out _));
+
+        var mensagensMortas = paths.GetProperty("/api/v1/mensagens-mortas").GetProperty("get");
+        Assert.True(mensagensMortas.GetProperty("responses").TryGetProperty("200", out _));
+        Assert.True(mensagensMortas.GetProperty("responses").TryGetProperty("401", out _));
 
         var scalar = await cliente.GetAsync("/scalar");
         Assert.Equal(HttpStatusCode.OK, scalar.StatusCode);

@@ -202,6 +202,48 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
                     b.ToTable("outbox", (string)null);
                 });
 
+            modelBuilder.Entity("Aniversarios.Domain.Entidades.MensagemMorta", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CorrelacaoId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("correlacao_id");
+
+                    b.Property<string>("IdMensagem")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("id_mensagem");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTime>("RecebidoEmUtc")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("recebido_em_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecebidoEmUtc")
+                        .HasDatabaseName("ix_mensagens_mortas_recebido_em");
+
+                    b.ToTable("mensagens_mortas", (string)null);
+                });
+
             modelBuilder.Entity("Aniversarios.Domain.Entidades.NotificacaoAniversario", b =>
                 {
                     b.Property<long>("Id")
@@ -234,6 +276,10 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
                     b.Property<long?>("ReprocessadoPor")
                         .HasColumnType("bigint")
                         .HasColumnName("reprocessado_por");
+
+                    b.Property<int>("Reprocessamentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("reprocessamentos");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

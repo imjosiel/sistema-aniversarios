@@ -34,6 +34,14 @@ public class NotificacaoAniversario
     public DateTime? ReprocessadoEmUtc { get; private set; }
     public long? ReprocessadoPor { get; private set; }
 
+    /// <summary>
+    /// Quantos reprocessamentos manuais da DLQ esta notificação já sofreu.
+    /// Freio contra loop DLQ → reprocessa → falha → DLQ (causa determinística):
+    /// o limite é de 3 reprocessamentos e o contador NÃO é zerado pelo
+    /// reprocessamento — só <see cref="Tentativas"/> é.
+    /// </summary>
+    public int Reprocessamentos { get; private set; }
+
     public Usuario? Usuario { get; private set; }
 
     private NotificacaoAniversario() { } // EF Core

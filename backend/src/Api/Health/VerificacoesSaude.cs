@@ -26,14 +26,21 @@ public sealed class PostgresHealthCheck(AniversariosDbContext contexto) : IHealt
     }
 }
 
-/// <summary>Readiness do broker: abre e fecha uma conexão AMQP (sem declarar topologia).</summary>
+/// <summary>
+/// Readiness do broker: abre e fecha uma conexão AMQP (sem declarar topologia).
+/// A fábrica retenta até o cancelamento quando o broker está fora (0 = infinito),
+/// mas um health check não pode esperar para sempre: o token aqui é limitado a
+/// 10s, para o /health/ready responder Unhealthy em vez de travar.
+/// </summary>
 public sealed class RabbitMqHealthCheck(IRabbitMqFabricaConexoes fabrica) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var conexao = await fabrica.CriarConexaoAsync(cancellationToken);
+            using var limite = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limite.CancelAfter(TimeSpan.FromSeconds(10));
+            await using var conexao = await fabrica.CriarConexaoAsync(limite.Token);
             return conexao.IsOpen
                 ? HealthCheckResult.Healthy("RabbitMQ acessível")
                 : HealthCheckResult.Unhealthy("RabbitMQ recusou a conexão");

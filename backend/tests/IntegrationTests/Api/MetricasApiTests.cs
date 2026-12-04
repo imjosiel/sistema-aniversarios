@@ -57,6 +57,8 @@ public class MetricasApiTests : IDisposable
 
             contexto.Outbox.Add(new MensagemOutbox(
                 "EventoTeste", 1, "{}", DateTime.UtcNow.AddMinutes(-12)));
+            contexto.MensagensMortas.Add(new MensagemMorta(
+                "{ \"invalido\": true }", MensagemMorta.MotivoSchemaInvalido, null, null, DateTime.UtcNow));
             await contexto.SaveChangesAsync();
         }
 
@@ -72,6 +74,7 @@ public class MetricasApiTests : IDisposable
         Assert.True(idade >= 700, $"idade={idade}");
         Assert.Equal(7, corpo.GetProperty("filaEnvio").GetInt32());
         Assert.Equal(2, corpo.GetProperty("filaDlq").GetInt32());
+        Assert.True(corpo.GetProperty("mensagensMortas").GetInt32() >= 1);
     }
 
     [Fact]
