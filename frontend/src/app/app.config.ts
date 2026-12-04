@@ -32,6 +32,10 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     MessageService,
     ConfirmationService,
-    providePrimeNG({ theme: { preset: Aura }, translation: localePt }),
+    // Operate: tema claro fixo, independente do modo escuro do sistema operacional.
+    providePrimeNG({
+      theme: { preset: Aura, options: { darkModeSelector: false } },
+      translation: localePt,
+    }),
   ],
 };

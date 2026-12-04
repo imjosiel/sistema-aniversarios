@@ -14,18 +14,37 @@ import { AuthService, LoginResponse } from '../../../core/auth/auth.service';
   imports: [ReactiveFormsModule, ButtonModule, InputTextModule],
   templateUrl: './login.html',
   styles: `
-    .cartao {
-      max-width: 24rem;
-      margin: 3rem auto 0;
-      padding: 2rem;
-      border: 1px solid var(--p-surface-200, #e2e8f0);
-      border-radius: 0.75rem;
+    .palco {
+      min-block-size: 100dvh;
       display: grid;
-      gap: 1rem;
+      place-items: center;
+      padding: 1.5rem;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(35, 83, 71, 0.18), transparent 34%),
+        radial-gradient(circle at 82% 78%, rgba(35, 83, 71, 0.16), transparent 38%),
+        linear-gradient(145deg, #031318 0%, #082123 58%, #051f20 100%);
     }
-    .campo { display: grid; gap: 0.25rem; }
-    .erro { color: #b91c1c; font-size: 0.875rem; }
-    .aviso { color: #b91c1c; }
+    .cartao {
+      inline-size: min(100%, 26rem);
+      padding: 2.4rem 2.2rem;
+      border-radius: 18px;
+      background: rgba(218, 241, 222, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 24px 60px -20px rgba(4, 8, 18, 0.65);
+      backdrop-filter: blur(10px);
+      display: grid;
+      gap: 1.25rem;
+    }
+    .marca { display: flex; align-items: center; gap: 0.6rem; color: #235347; font-weight: 600; font-size: 0.82rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    .marca i { color: #235347; font-size: 1.1rem; }
+    h1 { font-size: 2rem; letter-spacing: -0.032em; }
+    .descricao { color: #235347; }
+    .campo { display: grid; gap: 0.35rem; margin-block-end: 1rem; }
+    .campo label { font-weight: 600; font-size: 0.88rem; }
+    .erro { color: #b42318; font-size: 0.82rem; }
+    .aviso { color: #235347; background: #daf1de; border-radius: 8px; padding: 0.65rem 0.8rem; font-size: 0.88rem; }
+    form p-button, form .p-button { inline-size: 100%; }
+    @media (max-width: 560px) { .cartao { padding: 1.6rem 1.3rem; } }
   `,
 })
 export class Login {
