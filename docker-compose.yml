@@ -1,57 +1,122 @@
-# Infraestrutura da Fase 1: PostgreSQL, RabbitMQ e Mailpit.
-# Os serviços de aplicação (api, worker, frontend) são acrescentados nas fases
-# seguintes, quando suas imagens existirem — o arquivo final subirá tudo com
-# "docker compose up" (ver OPERATIONS.md / desafio, seção 6).
-#
-# Uso:  copy .env.example .env  →  docker compose up -d
-# Variáveis têm default seguro de desenvolvimento; nunca coloque segredos reais aqui.
+# Solução completa: copy .env.example .env → docker compose up --build
+# Credenciais abaixo são apenas defaults locais; produção exige secrets do ambiente.
 
 services:
   postgres:
     image: postgres:16
-    container_name: aniversarios-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-app_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_password_local}
       POSTGRES_DB: ${POSTGRES_DB:-aniversarios}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
 
   rabbitmq:
     image: rabbitmq:3-management
-    container_name: aniversarios-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-app_user}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-app_password_local}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 10s
       timeout: 10s
-      retries: 10
+      retries: 12
 
   mailpit:
     image: axllent/mailpit
-    container_name: aniversarios-mailpit
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:8025/livez || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/Api/Dockerfile
+    env_file: .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-aniversarios};Username=${POSTGRES_USER:-app_user};Password=${POSTGRES_PASSWORD:-app_password_local}
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__UserName: ${RABBITMQ_USER:-app_user}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-app_password_local}
+      Smtp__Host: mailpit
+      Inicializacao__AplicarMigracoes: "true"
+      Inicializacao__SemearDadosDemonstracao: ${SEED_DADOS_DEMONSTRACAO:-true}
+      OpenApi__Expor: ${OPENAPI_EXPOR:-true}
+    ports:
+      - "127.0.0.1:${API_PORT:-5005}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: src/Worker/Dockerfile
+    env_file: .env
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-aniversarios};Username=${POSTGRES_USER:-app_user};Password=${POSTGRES_PASSWORD:-app_password_local}
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__UserName: ${RABBITMQ_USER:-app_user}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-app_password_local}
+      Smtp__Host: mailpit
+    depends_on:
+      api:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      # O Worker é PID 1; se o processo .NET morrer, o health check também falha.
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
 
 volumes:
   postgres-data:

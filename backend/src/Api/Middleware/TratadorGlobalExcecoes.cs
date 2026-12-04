@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Aniversarios.Domain.Comum;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -11,6 +13,15 @@ namespace Aniversarios.Api.Middleware;
 /// </summary>
 public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logger) : IExceptionHandler
 {
+    private static readonly JsonSerializerOptions OpcoesJson = new(JsonSerializerDefaults.Web)
+    {
+        // Mesmo encoder padrão do MVC: preserva as mensagens em português.
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    internal static string Serializar(ProblemDetails problema) =>
+        JsonSerializer.Serialize(problema, OpcoesJson);
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var (status, titulo, errosPorCampo) = exception switch
@@ -25,6 +36,9 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
                 "Regra de negócio violada.", null),
             ServicoIndisponivelException => (StatusCodes.Status502BadGateway,
                 "Serviço externo indisponível.", null),
+            BadHttpRequestException b when b.StatusCode == StatusCodes.Status413PayloadTooLarge =>
+                (StatusCodes.Status413PayloadTooLarge, "Payload maior que o permitido.", null),
+            BadHttpRequestException b => (b.StatusCode, "Requisição HTTP inválida.", null),
             _ => (StatusCodes.Status500InternalServerError,
                 "Erro interno inesperado.", null)
         };
@@ -58,7 +72,8 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
             problema.Extensions["errors"] = errosPorCampo;
         }
 
-        await httpContext.Response.WriteAsJsonAsync(problema, cancellationToken);
+        httpContext.Response.ContentType = "application/problem+json; charset=utf-8";
+        await httpContext.Response.WriteAsync(Serializar(problema), cancellationToken);
         return true;
     }
 }

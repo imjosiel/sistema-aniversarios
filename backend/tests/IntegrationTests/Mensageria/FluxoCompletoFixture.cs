@@ -1,6 +1,7 @@
 using Aniversarios.Application;
 using Aniversarios.Infrastructure;
 using Aniversarios.Infrastructure.Persistencia;
+using Aniversarios.IntegrationTests.Infraestrutura;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.EntityFrameworkCore;
@@ -21,8 +22,7 @@ namespace Aniversarios.IntegrationTests.Mensageria;
 public sealed class FluxoCompletoFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
-    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder()
-        .WithImage("rabbitmq:3-management")
+    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:3-management")
         .WithUsername("teste_app") // guest é recusado fora do localhost
         .WithPassword("senha_teste")
         .Build();
@@ -35,6 +35,8 @@ public sealed class FluxoCompletoFixture : IAsyncLifetime
     public string MailpitBaseUrl =>
         $"http://{_mailpit.Hostname}:{_mailpit.GetMappedPublicPort(8025)}/";
 
+    private string ConnectionString => ConexoesTeste.ComTempoTolerante(_postgres.GetConnectionString());
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
@@ -42,7 +44,7 @@ public sealed class FluxoCompletoFixture : IAsyncLifetime
         await _mailpit.StartAsync();
 
         var opcoes = new DbContextOptionsBuilder<AniversariosDbContext>()
-            .UseNpgsql(_postgres.GetConnectionString())
+            .UseNpgsql(ConnectionString)
             .Options;
         await using var contexto = new AniversariosDbContext(opcoes);
         await contexto.Database.MigrateAsync();
@@ -58,7 +60,7 @@ public sealed class FluxoCompletoFixture : IAsyncLifetime
     public AniversariosDbContext CriarContexto()
     {
         var opcoes = new DbContextOptionsBuilder<AniversariosDbContext>()
-            .UseNpgsql(_postgres.GetConnectionString())
+            .UseNpgsql(ConnectionString)
             .Options;
         return new AniversariosDbContext(opcoes);
     }
@@ -71,7 +73,7 @@ public sealed class FluxoCompletoFixture : IAsyncLifetime
     {
         var valores = new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString(),
+            ["ConnectionStrings:Postgres"] = ConnectionString,
             ["RabbitMQ:Host"] = _rabbit.Hostname,
             ["RabbitMQ:Port"] = _rabbit.GetMappedPublicPort(5672).ToString(),
             ["RabbitMQ:UserName"] = "teste_app",
