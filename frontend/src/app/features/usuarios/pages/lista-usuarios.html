@@ -50,11 +50,13 @@
         </td>
         <td data-label="Nascimento" class="mono">{{ u.dataNascimento | date: 'dd/MM/yyyy' }}</td>
         <td data-label="Cadastrado em" class="mono">{{ u.dataCadastroUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
-        <td data-label="Ações" class="acoes-linha">
-          <button pButton type="button" icon="pi pi-pencil" severity="secondary" size="small"
-                  [attr.aria-label]="'Editar ' + u.nome + ' ' + u.sobrenome" label="Editar" (click)="editar(u)"></button>
-          <button pButton type="button" icon="pi pi-trash" severity="danger" size="small"
-                  [attr.aria-label]="'Excluir ' + u.nome + ' ' + u.sobrenome" label="Excluir" (click)="confirmarExclusao(u)"></button>
+        <td data-label="Ações">
+          <div class="acoes-linha">
+            <button pButton type="button" icon="pi pi-pencil" severity="secondary" size="small"
+                    [attr.aria-label]="'Editar ' + u.nome + ' ' + u.sobrenome" label="Editar" (click)="editar(u)"></button>
+            <button pButton type="button" icon="pi pi-trash" severity="danger" size="small"
+                    [attr.aria-label]="'Excluir ' + u.nome + ' ' + u.sobrenome" label="Excluir" (click)="confirmarExclusao(u)"></button>
+          </div>
         </td>
       </tr>
     </ng-template>

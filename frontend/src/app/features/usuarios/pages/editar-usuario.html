@@ -47,7 +47,7 @@
   </div>
 
   <section class="tabela-responsiva" aria-label="Endereços do usuário">
-  <p-table styleClass="tabela-principal" [value]="u.enderecos" dataKey="id">
+  <p-table styleClass="tabela-principal tabela-enderecos" [value]="u.enderecos" dataKey="id">
     <ng-template #header>
       <tr>
         <th>Principal</th>
@@ -74,11 +74,13 @@
         <td data-label="Bairro">{{ e.bairro }}</td>
         <td data-label="Cidade/UF">{{ e.cidade }}/{{ e.uf }}</td>
         <td data-label="CEP" class="mono">{{ e.cep }}</td>
-        <td data-label="Ações" class="acoes-linha">
-          <button pButton type="button" size="small" severity="secondary" icon="pi pi-pencil"
-                  [attr.aria-label]="'Editar endereço ' + e.logradouro" label="Editar" (click)="abrirEdicaoEndereco(e)"></button>
-          <button pButton type="button" size="small" severity="danger" icon="pi pi-trash"
-                  [attr.aria-label]="'Remover endereço ' + e.logradouro" label="Remover" (click)="confirmarRemocao(e)"></button>
+        <td data-label="Ações">
+          <div class="acoes-linha">
+            <button pButton type="button" size="small" severity="secondary" icon="pi pi-pencil"
+                    [attr.aria-label]="'Editar endereço ' + e.logradouro" label="Editar" (click)="abrirEdicaoEndereco(e)"></button>
+            <button pButton type="button" size="small" severity="danger" icon="pi pi-trash"
+                    [attr.aria-label]="'Remover endereço ' + e.logradouro" label="Remover" (click)="confirmarRemocao(e)"></button>
+          </div>
         </td>
       </tr>
     </ng-template>

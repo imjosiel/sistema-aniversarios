@@ -741,4 +741,60 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   exatas das colunas e o alinhamento visual dos filtros) foi validado só
   por código/build — conferir no `localhost:4200` antes de fechar o PR.
 
+### 12.3 Correção dos bugs visuais restantes — select/datepicker e tabelas
+**Data:** 2026-12-04
+
+- **O que:** depois da 12.2 o Josiel conferiu nos prints e ainda havia:
+  select de Gênero mostrando só "S" com a seta embaixo, datepicker
+  colapsado (~30px, sem placeholder), tabelas estourando a página e
+  cortando a coluna de ações e o topbar, cabeçalho "TENTATIVAS" cortado
+  no S final e e-mail longo de notificações quebrando depois do ponto.
+- **Causa raiz 1 (select/datepicker):** `.campo p-select` e
+  `.campo p-datepicker` usavam `display: block` — mas o host do PrimeNG
+  *é* o `.p-select`/`.p-datepicker`, que no Aura é `display:
+  inline-flex` em linha, com label/input interno de `flex: 1 1 auto;
+  width: 1%` e a seta/botão à direita. Com `block`, o label/input
+  colapsava para 1% de largura. Confirmado no CSS do Aura em
+  `node_modules/@primeuix/styles/dist/{select,datepicker}/index.mjs`.
+- **Causa raiz 2 (overflow da página):** a cadeia `.conteudo` (flex item
+  com `min-width: auto`), `.tabela-responsiva`, `p-table` e
+  `.p-datatable` não podia encolher abaixo do `min-content` da tabela
+  (cabeçalhos e datas com `nowrap` + e-mail longo + botões de ação), e o
+  host raiz `app-root` (inline por padrão no Angular) deixava a largura
+  da página ser a do conteúdo em vez da viewport. A correção é conter
+  na origem (`min-inline-size: 0` na cadeia + `app-root` block + scroll
+  interno em `.tabela-responsiva`), nunca `overflow-x: hidden` no body.
+- **Causa raiz 3 (cabeçalho/e-mail):** `th` com `white-space: nowrap`
+  numa coluna de 8% cortava "TENTATIVAS"; e-mail de notificações com
+  22% não cabia "aniversariante.seed@example.com" (31 caracteres) numa
+  linha. O comentário antigo ("quebra só em pontos naturais") estava
+  errado: `overflow-wrap: break-word` parte a palavra quando não cabe —
+  o que mantém o e-mail inteiro é a largura da coluna.
+- **Contratos:** host de select/datepicker em `.campo` é `display: flex`
+  (linha do Aura, 44px, paleta mantida), label/input com `flex: 1 1 auto;
+  min-inline-size: 0`, seta/botão com `flex-shrink: 0`; larguras por
+  tabela somando 100% — usuários Nome 17 · E-mail 26 · Gênero 11 ·
+  Nascimento 11 · Cadastrado em 17 · Ações 18; notificações Usuário 13 ·
+  E-mail 26 · Ano 5 · Status 10 · Tentativas 10 · Enviado em 17 · Erro 7 ·
+  Ações 12 (botão Reprocessar `size="small"`); endereços da edição
+  Principal 15 · Logradouro 19 · Número 9 · Bairro 14 · Cidade/UF 14 ·
+  CEP 11 · Ações 18; `th` pode quebrar entre palavras, datas `.mono`
+  sem quebrar, padding lateral das células 0.75rem; regra de esconder a
+  6ª coluna de notificações (e a 5ª de usuários) abaixo de 1180px
+  mantida. A tela de edição usa os mesmos componentes e foi conferida.
+- **Evidência:** `npx ng test --watch=false` → **69/69** (60 anteriores +
+  9 novos de `layout.spec.ts`: 6 guardas de CSS + 3 TestBed, incluindo
+  estilo computado `display: flex` dos hosts com o CSS global injetado);
+  `npx ng build` OK, CSS compilado com `app-root{display:block}`,
+  `.campo>p-select,.campo>p-datepicker{display:flex}` e e-mail de
+  notificações em 26%. Nenhum teste existente foi enfraquecido.
+  `vite-env.d.ts` criado com declarações mínimas de `node:fs`/`node:path`
+  só para o spec ler o CSS-fonte (sem instalar `@types/node`); o import
+  `?raw` do Vite não devolve string neste builder e foi descartado.
+- **Não verificado sem navegador:** o layout final em pixels (select e
+  datepicker lado a lado, tabelas dentro do `.conteudo` sem rolagem
+  horizontal da página) foi validado por código, testes e build — conferir
+  no `localhost:4200/usuarios/novo`, `/usuarios`, `/notificacoes` e na
+  edição de usuário antes de fechar o PR.
+
 

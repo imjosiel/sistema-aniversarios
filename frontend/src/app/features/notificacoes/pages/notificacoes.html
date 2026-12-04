@@ -55,11 +55,13 @@
         <td data-label="Tentativas" class="mono">{{ n.tentativas }}</td>
         <td data-label="Enviado em (UTC)" class="mono">{{ n.dataEnvioUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
         <td data-label="Erro"><span pTooltip="{{ n.erro }}" tooltipPosition="left">{{ n.erro ? (n.erro | slice: 0:40) + '…' : '—' }}</span></td>
-        <td data-label="Ações" class="acoes-linha">
-          @if (n.status === 'Falha') {
-            <button pButton type="button" icon="pi pi-refresh" label="Reprocessar" severity="warn"
-                    [attr.aria-label]="'Reprocessar notificação de ' + n.nomeUsuario" (click)="reprocessar(n)"></button>
-          }
+        <td data-label="Ações">
+          <div class="acoes-linha">
+            @if (n.status === 'Falha') {
+              <button pButton type="button" icon="pi pi-refresh" label="Reprocessar" severity="warn" size="small"
+                      [attr.aria-label]="'Reprocessar notificação de ' + n.nomeUsuario" (click)="reprocessar(n)"></button>
+            }
+          </div>
         </td>
       </tr>
     </ng-template>
