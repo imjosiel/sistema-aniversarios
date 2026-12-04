@@ -220,9 +220,6 @@ Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
 - **Renomear os commits da master para Conventional Commits.** Os 13 commits
   “Fase N” serão renomeados depois da Fase 12, sem reescrever o histórico
   antes disso e sem escopo `(fase-N)` em nenhum commit.
-- **Remover `TrabalhoFase1.cs`.** Placeholder da Fase 1, substituído na Fase 4
-  e sem registro no `Worker/Program.cs`; confirmado que nada o referencia,
-  mas a remoção aguarda um build do backend para ser executada com segurança.
 - **Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts`.** Pré-existente, sem
   relação com cores, registrado nas Fases 11 e 12.
 - **Limites que continuam valendo** (detalhes na seção anterior): sem
