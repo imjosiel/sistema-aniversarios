@@ -1,0 +1,89 @@
+<h1>Novo usuário</h1>
+
+<section class="etapas" aria-label="Etapas do cadastro">
+  <span [class.etapa-ativa]="etapa() === 1">1. Dados pessoais</span>
+  <span [class.etapa-ativa]="etapa() === 2">2. Endereço</span>
+</section>
+
+<form [formGroup]="pessoal" (ngSubmit)="false">
+  @if (etapa() === 1) {
+    <div class="painel">
+      <div class="campo">
+        <label for="nome">Nome</label>
+        <input id="nome" pInputText formControlName="nome" maxlength="100" />
+        @if (erroPessoal('nome'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="sobrenome">Sobrenome</label>
+        <input id="sobrenome" pInputText formControlName="sobrenome" maxlength="100" />
+        @if (erroPessoal('sobrenome'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="email">E-mail</label>
+        <input id="email" pInputText formControlName="email" type="email" />
+        @if (erroPessoal('email'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="genero">Gênero</label>
+        <p-select id="genero" formControlName="genero" [options]="generos" placeholder="Selecione" />
+        @if (erroPessoal('genero'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+      <div class="campo">
+        <label for="nascimento">Data de nascimento</label>
+        <p-datepicker
+          id="nascimento"
+          formControlName="dataNascimento"
+          dateFormat="dd/mm/yy"
+          [maxDate]="hoje"
+          [showIcon]="true"
+          placeholder="dd/mm/aaaa"
+        />
+        @if (erroPessoal('dataNascimento'); as msg) { <small class="erro-texto">{{ msg }}</small> }
+      </div>
+
+      <div class="rodape-etapa">
+        <a pButton routerLink="/usuarios" severity="secondary" label="Cancelar" icon="pi pi-times"></a>
+        <button pButton type="button" label="Avançar" icon="pi pi-arrow-right" iconPos="right" [disabled]="pessoal.invalid" (click)="avancar()"></button>
+      </div>
+    </div>
+  }
+
+  @if (etapa() === 2) {
+    <div class="painel">
+      <app-endereco-form />
+
+      <div class="rodape-etapa">
+        <button pButton type="button" severity="secondary" label="Voltar" icon="pi pi-arrow-left" (click)="voltar()"></button>
+        <button pButton type="button" label="Salvar" icon="pi pi-check" [disabled]="formularioEndereco.formulario.invalid" [loading]="salvando()" (click)="abrirConfirmacao()"></button>
+      </div>
+    </div>
+  }
+</form>
+
+@if (confirmacaoVisivel()) {
+  <p-dialog
+    header="Confirmar cadastro"
+    [modal]="true"
+    [visible]="true"
+    (visibleChange)="confirmacaoVisivel.set($event)"
+    [style]="{ width: '480px' }"
+  >
+    <p>Confira os dados antes de enviar:</p>
+    <ul class="resumo">
+      <li><strong>Nome:</strong> {{ pessoal.getRawValue().nome }} {{ pessoal.getRawValue().sobrenome }}</li>
+      <li><strong>E-mail:</strong> {{ pessoal.getRawValue().email }}</li>
+      <li><strong>Gênero:</strong> {{ pessoal.getRawValue().genero }}</li>
+      <li><strong>Nascimento:</strong> {{ pessoal.getRawValue().dataNascimento | date: 'dd/MM/yyyy' }}</li>
+      <li>
+        <strong>Endereço:</strong>
+        {{ formularioEndereco.formulario.getRawValue().logradouro }}, {{ formularioEndereco.formulario.getRawValue().numero }}
+        — {{ formularioEndereco.formulario.getRawValue().bairro }}, {{ formularioEndereco.formulario.getRawValue().cidade }}/
+        {{ formularioEndereco.formulario.getRawValue().uf }} (CEP {{ formularioEndereco.formulario.getRawValue().cep }})
+      </li>
+    </ul>
+    <ng-template #footer>
+      <button pButton type="button" severity="secondary" label="Voltar" (click)="confirmacaoVisivel.set(false)"></button>
+      <button pButton type="button" label="Confirmar e salvar" [loading]="salvando()" (click)="salvar()"></button>
+    </ng-template>
+  </p-dialog>
+}

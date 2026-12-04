@@ -308,3 +308,53 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - Serviços `api`/`worker`/`frontend` no docker-compose (imagens Dockerfile) — Fase 6, junto do `docker compose up` único comando.
 - Métricas de operação (OPERATIONS §4) além dos logs — avaliar na Fase 6.
 
+---
+
+## Fase 5 — Frontend completo e histórico de notificações — CONCLUÍDA
+
+### 5.1 API de histórico usada pela tela
+**Data:** 2026-12-03
+
+- **O que:** `ListarNotificacoes` + `NotificacoesController`, DTO `NotificacaoResponse` e testes `NotificacoesApiTests`.
+- **Contrato:** `GET /api/v1/notificacoes` com paginação no servidor (padrão 20, máximo 100), filtro opcional `status` (`Pendente`, `Enviado`, `Falha`) e intervalo `dataInicio`/`dataFim` sobre o dia UTC de `dataEnvioUtc` (`dataFim` inclusivo). Ordenação determinística por `Id` descendente; status desconhecido retorna 400 com `errors.status` em português.
+- **Porquê:** a tela de histórico precisa consultar o estado persistido sem expor entidades EF nem carregar a tabela inteira no navegador.
+- **Contrato de erro complementar:** `TratadorGlobalExcecoes` passou a preencher `detail` somente para `NaoEncontradoException`, `ConflitoException` e `RegraNegocioException`. Assim a UI mostra, por exemplo, o motivo do 422 ao remover o único endereço, sem expor mensagens de exceções inesperadas.
+
+### 5.2 Base Angular, contratos e tratamento de erros
+**Data:** 2026-12-03
+
+- **Stack efetiva:** Angular 22.3, **PrimeNG 21.1.10 + `@primeng/themes` 21.0.4 (MIT)**. A tentativa com PrimeNG 22 exibiu banner de licença “Invalid PrimeUI License”; o downgrade evita introduzir dependência paga e manteve os componentes exigidos funcionais.
+- **Rotas lazy:** `/usuarios`, `/usuarios/novo`, `/usuarios/:id/editar` e `/notificacoes`; navegação principal e estilos responsivos substituíram o scaffold.
+- **Serviços e interfaces tipadas:** `UsuarioService`, `NotificacoesService` e `CepService`; nenhum acesso do navegador a PostgreSQL, RabbitMQ, ViaCEP ou SMTP (ADR-009/012).
+- **Interceptor central:** Problem Details → `ErroApi` (`status`, `titulo`, `detail`, `errosPorCampo`). Falhas de comunicação e 5xx geram toast central; 400/404/409/422 são entregues à tela para mensagens junto aos campos/ações, evitando feedback duplicado.
+- **Datas e validações:** conversão local `Date ↔ yyyy-MM-dd` sem `toISOString()` (evita deslocar o aniversário por fuso); validadores de nascimento (não futura e mínimo 16 anos), CEP, número e UF espelham o backend, que continua sendo a autoridade.
+
+### 5.3 Telas e fluxos do desafio
+**Data:** 2026-12-03
+
+- **Listagem de usuários:** tabela lazy/paginada pelo servidor, filtros por nome, e-mail, gênero e mês; edição e exclusão com confirmação explícita de que endereços e histórico serão removidos em cascata.
+- **Cadastro em duas etapas:** dados pessoais → endereço; “Avançar” condicionado à validade; formulário de endereço reutilizado com máscara visual de CEP, loading, anti-repetição e fallback manual; janela de confirmação com resumo completo antes do POST; erros `enderecos[0].campo` são roteados ao campo correto.
+- **Edição:** PUT apenas dos dados pessoais; diálogos para adicionar/editar endereço; remoção confirmada; troca do principal exclusivamente pelo PATCH atômico; recarregamento do agregado após cada operação.
+- **Notificações:** histórico paginado com filtros por status/data, tentativas, erro e data de envio; disparo manual confirmado da mesma rotina do agendador, exibindo as contagens retornadas pelo 202.
+- **Correções encontradas na verificação real:** proxy `/api` registrado em `angular.json` (o dev server sem essa opção devolvia `index.html` para `/api/v1/ceps`); `viewChild` do endereço no wizard tornado opcional porque o componente só existe na etapa 2 (elimina `NG0951`); Worker recebeu `AddAplicacao()` para resolver casos de uso e `TimeProvider` em runtime.
+
+### 5.4 Validação ponta a ponta no navegador e Mailpit
+**Data:** 2026-12-03
+
+- Navegador real em `http://localhost:4200`, API em `http://localhost:5005` e Worker em execução, usando a infraestrutura do Compose.
+- CEP `01001000` preencheu pelo proxy/ViaCEP real: **Praça da Sé, Sé, São Paulo/SP**. O wizard criou o usuário fictício de teste e a edição alterou seu nascimento para `1996-12-03`.
+- O disparo pela tela retornou: **“1 nova(s) notificação(ões) de 1 aniversariante(s) em 2026-12-03 (0 já processadas)”**.
+- Após publicação/consumo reais, a tabela apresentou status **Enviado**, 1 tentativa; a API do Mailpit confirmou `total: 1`, destinatário `josiel.teste@example.com` e assunto **“Feliz aniversário, Josiel Teste da Silva!”**.
+
+### 5.5 Verificação final automatizada
+**Data:** 2026-12-03
+
+- `npx ng test --watch=false` → **4 arquivos, 20/20 testes aprovados** (formulário de CEP, validadores de domínio na UI, contratos HTTP e navegação).
+- `npx ng build` → **sucesso**, saída em `dist/frontend`; bundle inicial de 669,57 kB (144,50 kB estimados de transferência), demais telas separadas em chunks lazy. Os budgets iniciais foram ajustados para 1,5 MB/2 MB para comportar o tema/componentes PrimeNG sem ampliar escopo com otimização prematura.
+- `dotnet test Aniversarios.slnx --no-restore`: na primeira repetição deste fechamento, dois testes de concorrência falharam ao ABRIR conexão com o PostgreSQL (`NpgsqlException`/timeout de 15 s), sem falha de asserção; nenhum teste foi removido ou enfraquecido. A repetição completa, sem o build do frontend concorrente, passou: **59/59 unitários + 25/25 integração = 84/84, 0 falhas**. O evento fica registrado como instabilidade de infraestrutura a observar na Fase 6, não como prova de bug de concorrência nem como falha ocultada.
+
+### 5.6 Pendências deliberadamente adiadas para a Fase 6
+- Dockerfiles/imagens de API, Worker e frontend no Compose e seed com aniversariante do dia.
+- Revisão final de OpenAPI/códigos de resposta, README de instalação do zero, segurança/dependências e CI.
+- Investigar o timeout transitório de abertura de conexão caso volte a ocorrer; os testes devem continuar íntegros e contra PostgreSQL real.
+
