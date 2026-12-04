@@ -58,7 +58,10 @@ services:
       RabbitMQ__UserName: ${RABBITMQ_USER:-app_user}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD:-app_password_local}
       Smtp__Host: mailpit
-      Jwt__Secret: ${JWT_SECRET:-dev_secret_troque_em_producao_0123456789abcdef}
+      # Sem default: JWT_SECRET precisa estar no .env (o .env.example traz um
+      # valor apenas de demonstração local, com ao menos 32 caracteres). Sem
+      # ele, o Compose recusa interpolar e a API faria fail-fast na subida.
+      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET precisa estar definido no .env, com ao menos 32 caracteres}
       Jwt__Issuer: ${Jwt__Issuer:-aniversarios.local}
       Jwt__Audience: ${Jwt__Audience:-aniversarios.local}
       Jwt__ExpiracaoMinutos: ${Jwt__ExpiracaoMinutos:-60}
