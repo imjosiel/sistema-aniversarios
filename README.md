@@ -160,7 +160,7 @@ Worker: publisher ──> RabbitMQ ──> consumer idempotente ──> SMTP/Mai
 - Infra: PostgreSQL 16, RabbitMQ 3 Management, Mailpit; migrations versionadas.
 - E-mail: HTML + texto, nome e idade; remetente e SMTP configuráveis.
 - ViaCEP: somente via proxy da API, timeout, cache de sucessos e fallback manual.
-- OpenAPI: 15 operações, parâmetros, códigos e exemplos de request/response.
+- OpenAPI: 16 operações, parâmetros, códigos e exemplos de request/response.
 - Métricas: `GET /api/v1/metricas` (JWT) expõe contagens de notificações, Outbox
   pendente/idade e profundidade das filas — sem dados pessoais.
 

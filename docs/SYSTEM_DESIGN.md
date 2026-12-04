@@ -57,7 +57,7 @@ flowchart TB
 | Peça | Papel | Porta local |
 |---|---|---|
 | Frontend (Angular 22.3 + PrimeNG 21.1.10 MIT, Nginx) | Interface do administrador: login, usuários, endereços, notificações, disparo manual da rotina | 4200 |
-| API (ASP.NET Core 10) | Endpoints `/api/v1`, JWT, validação, Problem Details, OpenAPI (15 operações), métricas | 5005 |
+| API (ASP.NET Core 10) | Endpoints `/api/v1`, JWT, validação, Problem Details, OpenAPI (16 operações), métricas | 5005 |
 | Worker (.NET) | Agendador diário, publisher da Outbox e consumer idempotente | — (sem porta) |
 | PostgreSQL 16 | Fonte de verdade: usuários, endereços, notificações, Outbox, administradores | 5432 |
 | RabbitMQ 3 (+ Management) | Fila de envio e DLQ; publisher confirms; mensagens persistentes | 5672 / 15672 |

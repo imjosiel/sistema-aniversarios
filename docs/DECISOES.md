@@ -67,7 +67,7 @@ em [`PROGRESSO.md`](PROGRESSO.md); as decisões de design do frontend estão em
 | **Rate limit por IP** (login e disparo manual, 429 com `Retry-After`) | Anti-força bruta e anti-abuso acidental | Sem rate limit |
 | **CORS fechado por padrão** (lista em `Cors__OrigensPermitidas`; vazio = nenhuma origem) e proxy same-origin `/api` no Nginx | Fail-closed; evita CORS em produção no Compose | CORS aberto |
 | **Corpo limitado a 1 MiB (413) e paginação com clamp em 100** | Limites de segurança e de recurso (§8 do desafio) | Sem limite / erro em vez de clamp |
-| **OpenAPI + Scalar** (15 operações, exemplos e códigos) | Documentação exigida (§3.5); Scalar evitou a incerteza de versão do Swashbuckle para .NET 10 | Swashbuckle |
+| **OpenAPI + Scalar** (16 operações, exemplos e códigos) | Documentação exigida (§3.5); Scalar evitou a incerteza de versão do Swashbuckle para .NET 10 | Swashbuckle |
 | **Métricas como snapshot sob demanda** (`GET /api/v1/metricas`, JWT, sem PII) | Auditoria durável já existe por notificação/Outbox; sem série temporal | Tabela de execuções / exportação Prometheus |
 
 ## Frontend

@@ -1011,3 +1011,27 @@ Conventional Commits puros.
   `ReprocessamentoApiTests` (limite 3 + 422), `RabbitMqFabricaConexoesTests`
   (retry até cancelamento, fail-fast de autenticação) — e que nenhum teste
   existente foi enfraquecido.
+
+### 13.8 Correção do CI — contagem de operações OpenAPI 15 → 16
+**Data:** 2026-12-04
+
+- **O que:** o CI da PR #4 falhou com 63/64 testes de integração passando e
+  1 falhando: `DocumentacaoApiTests.OpenApi_ContemOperacoesCodigosEExemplos`
+  esperava 15 operações no OpenAPI e encontrou 16. A Fase 13 tinha
+  adicionado `GET /api/v1/mensagens-mortas` (item 13.1) sem atualizar o
+  teste de contrato nem as contagens citadas nas docs. Nenhum teste novo
+  da Fase 13 falhou — todos os testes de mensagens mortas, limpeza,
+  SMTP, reprocessamento e RabbitMQ passaram.
+- **Contratos:** o teste de contrato passa a assertar 16 operações e a
+  existência do path `/api/v1/mensagens-mortas` com respostas 200 e 401;
+  README, `DECISOES.md` e `SYSTEM_DESIGN.md` passam a citar 16 operações.
+  As menções históricas a 15 operações nas entradas de fases anteriores
+  ficam como estão — descrevem o estado da API naquela fase.
+- **Porquê:** a contagem de operações é um contrato deliberado (o teste
+  existe para flagrar endpoint novo sem documentação); quando o endpoint
+  é intencional, o número deve acompanhar — e a doc também.
+- **Evidência:** log do CI run 47424650691 (job backend, step de testes
+  com Testcontainers): `Assert.Equal() Failure: Expected: 15, Actual: 16`
+  em `DocumentacaoApiTests.cs:30`; demais 63 testes de integração verdes.
+  Validação da correção pelo CI da PR #4 (nesta VM não há .NET SDK nem
+  Docker — ver 13.7).
