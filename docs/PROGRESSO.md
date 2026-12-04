@@ -798,3 +798,29 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
   edição de usuário antes de fechar o PR.
 
 
+### 12.4 Documentação de system design
+**Data:** 2026-12-04
+
+- **O que:** criação de `docs/SYSTEM_DESIGN.md` — visão geral com diagrama
+  de arquitetura (Mermaid), fluxo da rotina das 08:00 (sequenceDiagram),
+  fluxo de cadastro em 2 etapas, uma seção risco → solução → como resolve
+  por tema (dual write/Outbox, entrega duplicada/lease, crash entre claim
+  e envio, retry/DLQ, concorrência, 29/02 e fuso fixo, CEP, segurança,
+  frontend), trade-offs assumidos e pendências/riscos conhecidos.
+- **Porquê:** material para a conversa técnica de ~60 minutos do desafio
+  Vertrau: mostrar que as decisões foram pensadas, não só implementadas.
+- **Contratos:** só entram números, portas, nomes de filas/tabelas e
+  decisões conferidos no código ou nas fontes (`DECISOES.md`,
+  `PROGRESSO.md`, `PRODUCT.md`, `README.md`, `docker-compose.yml`,
+  `.env.example`); ADRs citados não existem como arquivos — a doc diz
+  isso explicitamente; pendências escritas como pendências (mensagem de
+  schema inválido sem rastro, Outbox sem retenção, lease de 2 min vs.
+  SMTP lento, reprocessamento da DLQ sem limite, relógio do contêiner,
+  RabbitMQ fora na subida, E2E de frontend ausente), com a ressalva de
+  que parte delas tem trabalho em andamento numa branch paralela e nada
+  disso estava mergeado na master na escrita da doc.
+- **Evidência:** doc nova em `docs/SYSTEM_DESIGN.md` (3 diagramas Mermaid:
+  1 flowchart de arquitetura, 1 sequenceDiagram da rotina, 1 flowchart
+  de cadastro); link de uma linha no README (seção de decisões);
+  nenhum arquivo de código alterado (`git status` só com a doc, o README
+  e o PROGRESSO).
