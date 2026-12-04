@@ -2,8 +2,8 @@
 
 Desafio fullstack .NET + Angular: CRUD de usuários/endereços, consulta ViaCEP e
 notificações diárias de aniversário por e-mail com RabbitMQ, Outbox e idempotência.
-A especificação está na pasta raiz; decisões e o histórico “como/porquê” estão em
-[`docs/PROGRESSO.md`](docs/PROGRESSO.md).
+A descrição do produto está em [`PRODUCT.md`](PRODUCT.md); decisões e o histórico
+“como/porquê” estão em [`docs/PROGRESSO.md`](docs/PROGRESSO.md).
 
 ## Subir tudo com um comando
 
@@ -14,7 +14,6 @@ A especificação está na pasta raiz; decisões e o histórico “como/porquê�
 - não é necessário instalar .NET, Node, PostgreSQL, RabbitMQ ou Mailpit no host.
 
 ```bash
-cd Projeto
 cp .env.example .env       # Windows: copy .env.example .env
 docker compose up --build  # ou acrescente -d para segundo plano
 ```
@@ -91,7 +90,6 @@ Pré-requisitos adicionais: **.NET SDK 10.0.404+**, **Node 22/npm 10** e
 `dotnet-ef` (a implementação usou 11.0.0).
 
 ```bash
-cd Projeto
 docker compose up -d postgres rabbitmq mailpit
 cd backend
 # Carrega o .env no PowerShell e troca os hosts dos serviços por localhost:
@@ -104,7 +102,7 @@ dotnet run --project src/Api
 Em outro terminal, repita o carregamento do ambiente e execute o Worker:
 
 ```powershell
-cd Projeto/backend
+cd backend
 . ../scripts/Carregar-Env-Local.ps1
 dotnet run --project src/Worker
 ```
@@ -112,7 +110,7 @@ dotnet run --project src/Worker
 Frontend:
 
 ```bash
-cd Projeto/frontend
+cd frontend
 npm ci
 npx ng serve
 ```
@@ -127,7 +125,7 @@ Docker precisa estar ativo: os testes de integração sobem **PostgreSQL, Rabbit
 Mailpit reais via Testcontainers**, não EF InMemory.
 
 ```bash
-cd Projeto/backend
+cd backend
 dotnet test Aniversarios.slnx
 
 cd ../frontend
@@ -192,6 +190,9 @@ português, inclusive 429 do disparo manual. O corpo das requisições é limita
   obrigatório; admin de demonstração em `AUTH_ADMIN_EMAIL`/`AUTH_ADMIN_PASSWORD`),
   mas o ambiente NÃO é configuração de produção: troque `JWT_SECRET` e as
   credenciais do admin, e avalie cookies httpOnly/refresh tokens para uso real.
+  O `docker-compose.yml` não define um segredo JWT padrão: `JWT_SECRET` precisa
+  estar no `.env` (o `.env.example` traz um valor apenas de demonstração local,
+  com ao menos 32 caracteres); sem ele, a API recusa subir (fail-fast).
 - O rate limit por IP (login e disparo manual) reduz abuso, mas NÃO identifica
   usuários nem substitui autorização por função.
 - CORS é fechado por padrão e restrito por `Cors__OrigensPermitidas`; no Compose o
@@ -202,3 +203,29 @@ português, inclusive 429 do disparo manual. O corpo das requisições é limita
   não há tabela separada de execuções nem exportação Prometheus. A auditoria durável
   é feita por notificação/Outbox, complementada pelos logs estruturados.
 - O cache ViaCEP é em memória por réplica e guarda somente sucessos.
+
+## Decisões, alternativas e pendências
+
+As decisões técnicas, com o porquê e as alternativas descartadas, estão
+consolidadas em [`docs/DECISOES.md`](docs/DECISOES.md). O histórico
+“como/porquê” de cada fase está em [`docs/PROGRESSO.md`](docs/PROGRESSO.md),
+e as decisões de design do frontend (paleta, tokens, contraste e exceções
+semânticas) estão em [`DESIGN.md`](DESIGN.md).
+
+Pendências conhecidas (§8 do desafio — o que ficaria para mais tempo):
+
+- **Teste E2E de frontend ausente.** Não há fluxo Playwright/Cypress
+  (diferencial §9.2): o caminho login → criar usuário → rotina → “Enviado”
+  só é verificado manualmente e pelos testes unitários/de integração.
+- **Renomear os commits da master para Conventional Commits.** Os 13 commits
+  “Fase N” serão renomeados depois da Fase 12, sem reescrever o histórico
+  antes disso e sem escopo `(fase-N)` em nenhum commit.
+- **Remover `TrabalhoFase1.cs`.** Placeholder da Fase 1, substituído na Fase 4
+  e sem registro no `Worker/Program.cs`; confirmado que nada o referencia,
+  mas a remoção aguarda um build do backend para ser executada com segurança.
+- **Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts`.** Pré-existente, sem
+  relação com cores, registrado nas Fases 11 e 12.
+- **Limites que continuam valendo** (detalhes na seção anterior): sem
+  autorização por função, métricas apenas como snapshot sob demanda (sem
+  série temporal nem Prometheus) e DLQ com revisão manual antes do
+  reprocessamento.

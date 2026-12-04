@@ -570,6 +570,75 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 
 ---
 
+## Fase 10 — Correlação ponta a ponta — CONCLUÍDA
+
+> **Nota:** esta entrada foi reconstruída a partir do commit `71bc8ab`
+> (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
+> a tinha. Nenhuma evidência abaixo foi inventada: os números de testes são
+> os da mensagem do commit e não foram re-executados nesta reconstrução.
+
+### 10.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** identificador de correlação ponta a ponta API → RabbitMQ →
+  consumer, com `X-Correlation-Id`, evento v1 compatível, logs e
+  ProblemDetails (diferencial §9.2).
+- **Contratos:**
+  - `CorrelacaoMiddleware` reaproveita o `X-Correlation-Id` recebido (opaco,
+    até 128 caracteres) ou gera um GUID; o valor fica em `HttpContext.Items`,
+    é devolvido no header da resposta e incluído como extensão
+    `correlationId` do ProblemDetails (`TratadorGlobalExcecoes`).
+  - O caso de uso `ExecutarRotinaAniversarios` recebe a correlação e a
+    grava no evento da Outbox; o evento `EventoNotificacaoAniversario`
+    ganhou o campo opcional `correlacaoId` (default `null`), mantendo
+    `versaoSchema = 1` — mensagens v1 antigas, sem correlação, continuam
+    válidas.
+  - O agendador, fora do HTTP, gera a própria correlação por execução e a
+    registra no log; o consumer registra a correlação do evento em cada
+    mensagem processada (ou `sem-correlacao` quando ausente).
+- **Porquê:** ligar uma requisição HTTP à mensagem da fila e ao e-mail
+  enviado, sem expor dados pessoais, para depurar o fluxo completo com um
+  único identificador.
+- **Evidência:** `CorrelacaoApiTests` (2 testes de integração): com header,
+  a correlação aparece na resposta **e** no payload da Outbox; sem header,
+  a API gera uma. `EventoNotificacaoAniversarioTests` (2 testes unitários)
+  cobrem o contrato do evento. Segundo a mensagem do commit, a suíte
+  estava em **111 testes backend e 35 frontend**.
+
+---
+
+## Fase 11 — Ajustes finais de cor — CONCLUÍDA
+
+> **Nota:** esta entrada foi reconstruída a partir do commit `90482bb`
+> (2026-12-04) e do código, porque o log original terminava na Fase 9 e não
+> a tinha. Nenhuma evidência abaixo foi inventada: o número de testes é o
+> da mensagem do commit e não foi re-executado nesta reconstrução.
+
+### 11.1 Contrato e verificação
+**Data:** 2026-12-04
+
+- **O que:** ajustes finais de cor no frontend com a paleta
+  `#DAF1DE`/`#051F20`/`#235347` em todos os estilos, login atualizado,
+  tabelas claras e trilha de etapas.
+- **Contratos:**
+  - Fundo da aplicação `#DAF1DE`, texto/rail `#051F20` e acento `#235347`
+    como base comum dos estilos globais (`styles.css`), do login (fundo
+    escuro `#051f20`, cartão claro) e das tabelas (cabeçalho e linhas
+    claras, sem fundo escuro).
+  - A trilha de etapas do wizard e os estados de notificação passam a usar
+    o mesmo vocabulário visual de passos (etapa ativa escura sobre claro).
+  - Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts` é pré-existente e
+    não relacionado a cores.
+- **Porquê:** consistência visual da primeira versão entregue do frontend
+  antes da padronização completa da paleta (Fase 12), que depois estendeu
+  os 3 tons para os 6 tons de referência.
+- **Evidência:** segundo a mensagem do commit, **35 testes frontend
+  verdes**. Os estilos atuais confirmam os 3 tons como base
+  (`--p-bg: #DAF1DE`, `--p-ink: #051F20`, `--p-accent: #235347` em
+  `styles.css`, antes da Fase 12).
+
+---
+
 ## Fase 12 — Padronização de cores (paleta completa) — CONCLUÍDA
 
 ### 12.1 Contrato e verificação
@@ -627,9 +696,10 @@ Formato de cada entrada: **Data | Fase | O que foi feito | Contratos | Porquê |
 - **Documentação:** decisões de paleta, tokens, contraste e exceções
   registradas em `DESIGN.md` (criado na raiz, conforme o finish do
   Impeccable: "unreviewed and undocumented is unfinished").
-- **Registro das fases anteriores:** o log termina na Fase 9 — as Fases 10
-  e 11 existem só como commits, sem entrada neste arquivo. Nada foi
-  apagado; a lacuna fica registrada aqui.
+- **Registro das fases anteriores:** o log terminava na Fase 9 — as Fases 10
+  e 11 existiam só como commits, sem entrada neste arquivo. A lacuna foi
+  preenchida depois, com as entradas 10 e 11 reconstruídas a partir dos
+  commits e do código (marcadas como reconstruídas).
 - **Commit:** `style: padronizar cores do frontend com a paleta verde`
   (Conventional Commits puro, branch local `padronizar-cores-paleta`, sem
   push/PR). A renomeação dos 13 commits da master para Conventional
