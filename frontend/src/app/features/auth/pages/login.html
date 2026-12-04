@@ -1,0 +1,28 @@
+<section class="cartao" aria-labelledby="titulo-login">
+  <h1 id="titulo-login">Entrar</h1>
+  <p>Acesso administrativo ao cadastro de aniversários.</p>
+
+  @if (credenciaisInvalidas()) {
+    <p class="aviso" role="alert">E-mail ou senha inválidos.</p>
+  }
+
+  <form [formGroup]="formulario" (ngSubmit)="entrar()" novalidate>
+    <div class="campo">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" pInputText formControlName="email" autocomplete="username" />
+      @if (formulario.controls.email.touched && erroDe('email')) {
+        <small class="erro">{{ erroDe('email') }}</small>
+      }
+    </div>
+
+    <div class="campo">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" pInputText formControlName="senha" autocomplete="current-password" />
+      @if (formulario.controls.senha.touched && erroDe('senha')) {
+        <small class="erro">{{ erroDe('senha') }}</small>
+      }
+    </div>
+
+    <p-button type="submit" label="Entrar" [loading]="carregando()" [disabled]="formulario.invalid" styleClass="w-full" />
+  </form>
+</section>

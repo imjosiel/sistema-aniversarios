@@ -6,6 +6,7 @@ import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeng/themes/aura';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { routes } from './app.routes';
+import { tokenInterceptor } from './core/auth/token.interceptor';
 import { erroHttpInterceptor } from './core/interceptors/erro-http.interceptor';
 
 /** Locale PT para componentes com calendário (PrimeNG não traz preset pt-BR). */
@@ -26,8 +27,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    // Interceptor central de erros (desafio §4.4): ProblemDetails → ErroApi + toasts.
-    provideHttpClient(withInterceptors([erroHttpInterceptor])),
+    // Interceptors: token JWT (diferencial §9.2) + tratamento central de erros (§4.4).
+    provideHttpClient(withInterceptors([tokenInterceptor, erroHttpInterceptor])),
     provideAnimationsAsync(),
     MessageService,
     ConfirmationService,

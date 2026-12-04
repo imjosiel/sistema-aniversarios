@@ -22,6 +22,50 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Aniversarios.Domain.Entidades.Administrador", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("DataAtualizacaoUtc")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("data_atualizacao_utc");
+
+                    b.Property<DateTime>("DataCriacaoUtc")
+                        .HasColumnType("timestamptz")
+                        .HasColumnName("data_criacao_utc");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmailNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)")
+                        .HasColumnName("email_normalizado");
+
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("senha_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_administradores_email_normalizado_unico");
+
+                    b.ToTable("administradores", (string)null);
+                });
+
             modelBuilder.Entity("Aniversarios.Domain.Entidades.Endereco", b =>
                 {
                     b.Property<long>("Id")

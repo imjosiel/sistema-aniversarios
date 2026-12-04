@@ -14,10 +14,8 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
     [Fact]
     public async Task OpenApi_ContemOperacoesCodigosEExemplos()
     {
-        await using var fabrica = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b => b
-                .UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString));
+        await using var fabrica = AutenticacaoTeste.Fabrica(
+            fixture.ConnectionString, b => b.UseEnvironment("Development"));
         var cliente = fabrica.CreateClient();
 
         var resposta = await cliente.GetAsync("/openapi/v1.json");
@@ -25,8 +23,9 @@ public class DocumentacaoApiTests(PostgresFixture fixture)
 
         var documento = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync()).RootElement;
         var paths = documento.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/v1/auth/login", out _));
         var operacoes = paths.EnumerateObject().Sum(p => p.Value.EnumerateObject().Count());
-        Assert.Equal(12, operacoes);
+        Assert.Equal(13, operacoes);
 
         var criarUsuario = paths.GetProperty("/api/v1/usuarios").GetProperty("post");
         var respostasCriar = criarUsuario.GetProperty("responses");

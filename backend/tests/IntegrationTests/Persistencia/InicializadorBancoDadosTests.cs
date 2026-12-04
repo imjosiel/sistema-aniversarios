@@ -1,3 +1,4 @@
+using Aniversarios.Infrastructure.Auth;
 using Aniversarios.Infrastructure.Persistencia;
 using Aniversarios.IntegrationTests.Infraestrutura;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,9 @@ public class InicializadorBancoDadosTests(PostgresFixture fixture)
             semearDadosDemonstracao: true,
             dataReferencia,
             logger: null,
+            adminEmail: null,
+            adminSenha: null,
+            new BcryptVerificadorSenha(),
             CancellationToken.None);
     }
 }

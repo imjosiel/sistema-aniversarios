@@ -36,20 +36,24 @@ public class CepsApiTests(PostgresFixture fixture) : IDisposable
         PostgresFixture fixtureLocal, Func<HttpResponseMessage> responder)
     {
         var handler = new HandlerStub(responder);
-        var fabrica = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b =>
+        var fabrica = AutenticacaoTeste.Fabrica(fixtureLocal.ConnectionString, b =>
+            b.ConfigureServices(s =>
             {
-                b.UseSetting("ConnectionStrings:Postgres", fixtureLocal.ConnectionString);
-                b.ConfigureServices(s =>
+                s.RemoveAll<ViaCepCliente>();
+                s.AddSingleton(new ViaCepCliente(new HttpClient(handler)
                 {
-                    s.RemoveAll<ViaCepCliente>();
-                    s.AddSingleton(new ViaCepCliente(new HttpClient(handler)
-                    {
-                        BaseAddress = new Uri("https://viacep.teste.local/"),
-                    }));
-                });
-            });
+                    BaseAddress = new Uri("https://viacep.teste.local/"),
+                }));
+            }));
         return (fabrica, handler);
+    }
+
+    private static async Task<HttpClient> ClienteAutenticadoAsync(
+        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> fabrica)
+    {
+        var cliente = fabrica.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", await AutenticacaoTeste.TokenAsync(fabrica));
+        return cliente;
     }
 
     [Fact]
@@ -59,7 +63,7 @@ public class CepsApiTests(PostgresFixture fixture) : IDisposable
             """{"cep":"01001-000","logradouro":"Praça da Sé","complemento":"lado ímpar","bairro":"Sé","localidade":"São Paulo","uf":"SP","erro":false}"""));
         using var _ = fabrica;
 
-        var resposta = await fabrica.CreateClient().GetAsync("/api/v1/ceps/01001-000");
+        var resposta = await (await ClienteAutenticadoAsync(fabrica)).GetAsync("/api/v1/ceps/01001-000");
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
         var corpo = await resposta.Content.ReadAsStringAsync();
@@ -74,7 +78,7 @@ public class CepsApiTests(PostgresFixture fixture) : IDisposable
         var (fabrica, _) = CriarFabrica(fixture, () => RespostaJson(HttpStatusCode.OK, """{"erro":true}"""));
         using var _ = fabrica;
 
-        var resposta = await fabrica.CreateClient().GetAsync("/api/v1/ceps/99999999");
+        var resposta = await (await ClienteAutenticadoAsync(fabrica)).GetAsync("/api/v1/ceps/99999999");
 
         Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
         var corpo = await resposta.Content.ReadAsStringAsync();
@@ -88,7 +92,7 @@ public class CepsApiTests(PostgresFixture fixture) : IDisposable
         var (fabrica, _) = CriarFabrica(fixture, () => RespostaJson(HttpStatusCode.InternalServerError, "boom"));
         using var _ = fabrica;
 
-        var resposta = await fabrica.CreateClient().GetAsync("/api/v1/ceps/01001000");
+        var resposta = await (await ClienteAutenticadoAsync(fabrica)).GetAsync("/api/v1/ceps/01001000");
 
         Assert.Equal(HttpStatusCode.BadGateway, resposta.StatusCode);
         var corpo = await resposta.Content.ReadAsStringAsync();
@@ -101,7 +105,7 @@ public class CepsApiTests(PostgresFixture fixture) : IDisposable
         var (fabrica, handler) = CriarFabrica(fixture, () => RespostaJson(HttpStatusCode.OK, """{"erro":false}"""));
         using var _ = fabrica;
 
-        var resposta = await fabrica.CreateClient().GetAsync("/api/v1/ceps/0100100");
+        var resposta = await (await ClienteAutenticadoAsync(fabrica)).GetAsync("/api/v1/ceps/0100100");
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         var corpo = await resposta.Content.ReadAsStringAsync();

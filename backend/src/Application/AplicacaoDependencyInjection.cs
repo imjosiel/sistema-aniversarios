@@ -1,4 +1,5 @@
 using Aniversarios.Application.Aniversarios;
+using Aniversarios.Application.Auth;
 using Aniversarios.Application.Comum;
 using Aniversarios.Application.Enderecos;
 using Aniversarios.Application.Usuarios;
@@ -29,6 +30,10 @@ public static class AplicacaoDependencyInjection
         services.AddScoped<AtualizarEndereco>();
         services.AddScoped<DefinirEnderecoPrincipal>();
         services.AddScoped<RemoverEndereco>();
+
+        // Auth (diferencial JWT §9.2): o caso de uso fica na Application; BCrypt e
+        // emissão JWT são implementações registradas em Infrastructure/Api.
+        services.AddScoped<AutenticarAdministrador>();
 
         return services;
     }

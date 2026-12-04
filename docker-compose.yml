@@ -58,6 +58,12 @@ services:
       RabbitMQ__UserName: ${RABBITMQ_USER:-app_user}
       RabbitMQ__Password: ${RABBITMQ_PASSWORD:-app_password_local}
       Smtp__Host: mailpit
+      Jwt__Secret: ${JWT_SECRET:-dev_secret_troque_em_producao_0123456789abcdef}
+      Jwt__Issuer: ${Jwt__Issuer:-aniversarios.local}
+      Jwt__Audience: ${Jwt__Audience:-aniversarios.local}
+      Jwt__ExpiracaoMinutos: ${Jwt__ExpiracaoMinutos:-60}
+      Auth__AdminEmail: ${AUTH_ADMIN_EMAIL:-admin@exemplo.local}
+      Auth__AdminSenha: ${AUTH_ADMIN_PASSWORD:-senha_admin_local}
       Inicializacao__AplicarMigracoes: "true"
       Inicializacao__SemearDadosDemonstracao: ${SEED_DADOS_DEMONSTRACAO:-true}
       OpenApi__Expor: ${OPENAPI_EXPOR:-true}

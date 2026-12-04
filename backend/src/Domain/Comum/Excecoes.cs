@@ -43,6 +43,15 @@ public class RegraNegocioException : Exception
 }
 
 /// <summary>
+/// Credenciais inválidas (401). Mensagem GENÉRICA de propósito: o cliente não deve
+/// saber se o e-mail ou a senha está errado (evita enumeração de contas).
+/// </summary>
+public class AutenticacaoException : Exception
+{
+    public AutenticacaoException() : base("Credenciais inválidas.") { }
+}
+
+/// <summary>
 /// Serviço externo indisponível/inválido (502 Bad Gateway) — ViaCEP fora, timeout,
 /// resposta corrompida (RN-10: nunca derruba o cadastro; frontend permite preenchimento manual).
 /// </summary>

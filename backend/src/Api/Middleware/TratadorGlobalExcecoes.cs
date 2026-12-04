@@ -30,6 +30,8 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
                 "Dados de entrada inválidos.", (IReadOnlyDictionary<string, string[]>?)v.Erros),
             NaoEncontradoException => (StatusCodes.Status404NotFound,
                 "Recurso não encontrado.", null),
+            AutenticacaoException => (StatusCodes.Status401Unauthorized,
+                "Credenciais inválidas.", null),
             ConflitoException => (StatusCodes.Status409Conflict,
                 "Conflito com o estado atual do recurso.", null),
             RegraNegocioException => (StatusCodes.Status422UnprocessableEntity,

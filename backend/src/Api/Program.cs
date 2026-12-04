@@ -1,14 +1,21 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Aniversarios.Api.Auth;
 using Aniversarios.Api.Documentacao;
 using Aniversarios.Api.Health;
 using Aniversarios.Api.Middleware;
 using Aniversarios.Application;
+using Aniversarios.Application.Auth;
 using Aniversarios.Application.Comum;
 using Aniversarios.Infrastructure;
 using Aniversarios.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,10 +47,90 @@ builder.Services
     .AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"])
     .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: ["ready"]);
 
-// OpenAPI + UI Scalar (desafio §3.5 — documentação com códigos e exemplos).
-builder.Services.AddOpenApi(opcoes => opcoes.AddOperationTransformer<ExemplosOpenApi>());
+// OpenAPI + UI Scalar (desafio §3.5 — documentação com códigos e exemplos),
+// com esquema Bearer para o avaliador autenticar na UI.
+builder.Services.AddOpenApi(opcoes =>
+{
+    opcoes.AddOperationTransformer<ExemplosOpenApi>();
+    opcoes.AddDocumentTransformer<EsquemaBearerOpenApi>();
+});
 
-// Sem autenticação no desafio, o disparo manual recebe rate limit. A chave por IP
+// JWT (diferencial §9.2): assinatura HMAC fixa, issuer/audience/expiração validados,
+// clock skew pequeno. Falta de segredo forte derruba a subida (fail-fast, sem default).
+var jwt = builder.Configuration.GetSection(JwtOpcoes.Secao).Get<JwtOpcoes>() ?? new JwtOpcoes();
+if (string.IsNullOrWhiteSpace(jwt.Secret) || jwt.Secret.Length < 32)
+    throw new InvalidOperationException(
+        "Jwt:Secret ausente ou menor que 32 caracteres. Configure via variável de ambiente (Jwt__Secret).");
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<IGeradorTokenAcesso, GeradorTokenAcesso>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opcoes =>
+    {
+        opcoes.MapInboundClaims = false;
+        opcoes.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret)),
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(5),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+        };
+
+        // 401/403 também em ProblemDetails em português (mesmo contrato do Tratador).
+        opcoes.Events = new JwtBearerEvents
+        {
+            OnChallenge = async contexto =>
+            {
+                contexto.HandleResponse();
+                if (contexto.Response.HasStarted)
+                    return;
+
+                var resposta = contexto.Response;
+                resposta.StatusCode = StatusCodes.Status401Unauthorized;
+                resposta.ContentType = "application/problem+json; charset=utf-8";
+                var problema = new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Credenciais inválidas.",
+                    Instance = contexto.Request.Path,
+                };
+                problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
+                await resposta.WriteAsync(TratadorGlobalExcecoes.Serializar(problema), contexto.HttpContext.RequestAborted);
+            },
+            OnForbidden = async contexto =>
+            {
+                if (contexto.Response.HasStarted)
+                    return;
+
+                var resposta = contexto.Response;
+                resposta.StatusCode = StatusCodes.Status403Forbidden;
+                resposta.ContentType = "application/problem+json; charset=utf-8";
+                var problema = new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Acesso não permitido.",
+                    Instance = contexto.Request.Path,
+                };
+                problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
+                await resposta.WriteAsync(TratadorGlobalExcecoes.Serializar(problema), contexto.HttpContext.RequestAborted);
+            },
+        };
+    });
+
+// Fallback: TODA rota exige token por padrão; login/health/OpenAPI abrem com
+// [AllowAnonymous] explícito — a exceção fica visível, não o padrão.
+builder.Services.AddAuthorization(opcoes =>
+    opcoes.FallbackPolicy = new AuthorizationPolicyBuilder(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .Build());
+
+// Rate limit por IP: disparo manual e LOGIN (anti-força bruta). A chave por IP
 // limita abuso acidental, mas NÃO é usada como identidade/autenticação (SECURITY §3/§8).
 builder.Services.AddRateLimiter(opcoes =>
 {
@@ -59,6 +146,18 @@ builder.Services.AddRateLimiter(opcoes =>
                 AutoReplenishment = true,
             }));
 
+    opcoes.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = builder.Configuration.GetValue("RateLimit:LoginPermitLimit", 10),
+                Window = TimeSpan.FromSeconds(builder.Configuration.GetValue("RateLimit:LoginJanelaSegundos", 60)),
+                QueueLimit = 0,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                AutoReplenishment = true,
+            }));
+
     opcoes.OnRejected = async (contexto, cancellationToken) =>
     {
         var resposta = contexto.HttpContext.Response;
@@ -69,8 +168,8 @@ builder.Services.AddRateLimiter(opcoes =>
         var problema = new ProblemDetails
         {
             Status = StatusCodes.Status429TooManyRequests,
-            Title = "Limite de execuções atingido.",
-            Detail = "Aguarde a janela de limitação antes de executar a rotina novamente.",
+            Title = "Limite de requisições atingido.",
+            Detail = "Aguarde a janela de limitação antes de tentar novamente.",
             Instance = contexto.HttpContext.Request.Path,
         };
         problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
@@ -106,26 +205,31 @@ if (app.Configuration.GetValue<bool>("Inicializacao:AplicarMigracoes"))
         app.Configuration.GetValue<bool>("Inicializacao:SemearDadosDemonstracao"),
         RelogioLocal.DataLocalDeHoje(relogio),
         app.Logger,
+        app.Configuration["Auth:AdminEmail"],
+        app.Configuration["Auth:AdminSenha"],
+        escopo.ServiceProvider.GetRequiredService<IVerificadorSenha>(),
         CancellationToken.None);
 }
 
 app.UseExceptionHandler();
 app.UseCors();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("OpenApi:Expor"))
 {
-    app.MapOpenApi();                                  // /openapi/v1.json
-    app.MapScalarApiReference();                       // UI interativa em /scalar
+    app.MapOpenApi().AllowAnonymous();                  // /openapi/v1.json
+    app.MapScalarApiReference().AllowAnonymous();       // UI interativa em /scalar
 }
 
 app.MapControllers();
 
-app.MapHealthChecks("/health/live");
+app.MapHealthChecks("/health/live").AllowAnonymous();
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = registro => registro.Tags.Contains("ready"),
-});
+}).AllowAnonymous();
 
 app.Run();
 

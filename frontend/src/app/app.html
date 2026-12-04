@@ -1,9 +1,12 @@
 <header class="topo">
-  <nav class="menu" aria-label="Navegação principal">
-    <a class="marca" routerLink="/usuarios">🎂 Aniversários</a>
-    <a routerLink="/usuarios" routerLinkActive="ativo">Usuários</a>
-    <a routerLink="/notificacoes" routerLinkActive="ativo">Notificações</a>
-  </nav>
+  @if (autenticado()) {
+    <nav class="menu" aria-label="Navegação principal">
+      <a class="marca" routerLink="/usuarios">🎂 Aniversários</a>
+      <a routerLink="/usuarios" routerLinkActive="ativo">Usuários</a>
+      <a routerLink="/notificacoes" routerLinkActive="ativo">Notificações</a>
+      <button type="button" class="sair" (click)="sair()">Sair</button>
+    </nav>
+  }
 </header>
 
 <main class="conteudo">

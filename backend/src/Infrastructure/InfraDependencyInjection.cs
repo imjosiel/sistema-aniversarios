@@ -1,7 +1,9 @@
 using Aniversarios.Application.Aniversarios;
+using Aniversarios.Application.Auth;
 using Aniversarios.Application.Email;
 using Aniversarios.Application.Enderecos;
 using Aniversarios.Application.Persistencia;
+using Aniversarios.Infrastructure.Auth;
 using Aniversarios.Infrastructure.Email;
 using Aniversarios.Infrastructure.Enderecos;
 using Aniversarios.Infrastructure.Mensageria;
@@ -37,6 +39,9 @@ public static class InfraDependencyInjection
         services.Configure<EmailOpcoes>(configuration.GetSection(EmailOpcoes.Secao));
         services.Configure<SmtpOpcoes>(configuration.GetSection(SmtpOpcoes.Secao));
         services.AddSingleton<IRabbitMqFabricaConexoes, RabbitMqFabricaConexoes>();
+
+        // Hash de senha (diferencial JWT §9.2): BCrypt atrás da abstração da Application.
+        services.AddSingleton<IVerificadorSenha, BcryptVerificadorSenha>();
 
         // Fase 4: e-mail (MailKit), processador idempotente e publisher da Outbox.
         services.AddSingleton<IEmailRemetente, SmtpEmailRemetente>();

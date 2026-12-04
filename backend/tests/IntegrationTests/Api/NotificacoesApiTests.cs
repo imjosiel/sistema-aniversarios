@@ -9,18 +9,27 @@ namespace Aniversarios.IntegrationTests.Api;
 
 /// <summary>GET /api/v1/notificacoes — histórico com filtros por status e data de envio (§5).</summary>
 [Collection("postgres")]
-public class NotificacoesApiTests(PostgresFixture fixture) : IDisposable
+public class NotificacoesApiTests : IDisposable
 {
-    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> _fabrica =
-        new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString));
+    private readonly PostgresFixture _fixture;
+    private readonly Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> _fabrica;
+    private readonly HttpClient _cliente;
+
+    public NotificacoesApiTests(PostgresFixture fixture)
+    {
+        _fixture = fixture;
+        _fabrica = AutenticacaoTeste.Fabrica(fixture.ConnectionString);
+        _cliente = _fabrica.CreateClient();
+        _cliente.DefaultRequestHeaders.Authorization =
+            new("Bearer", AutenticacaoTeste.TokenAsync(_fabrica).GetAwaiter().GetResult());
+    }
 
     [Fact]
     public async Task Historico_ListaComFiltroDeStatus()
     {
         var email = $"notif-{Guid.NewGuid():N}@example.com";
         long usuarioId;
-        await using (var contexto = fixture.CriarContexto())
+        await using (var contexto = _fixture.CriarContexto())
         {
             var usuario = new Usuario("Maria", "Silva", email, Genero.Feminino, new(1990, 2, 28), DateTime.UtcNow);
             contexto.Usuarios.Add(usuario);
@@ -31,7 +40,7 @@ public class NotificacoesApiTests(PostgresFixture fixture) : IDisposable
             await contexto.SaveChangesAsync();
         }
 
-        var resposta = await _fabrica.CreateClient().GetAsync("/api/v1/notificacoes?status=Pendente&tamanhoPagina=100");
+        var resposta = await _cliente.GetAsync("/api/v1/notificacoes?status=Pendente&tamanhoPagina=100");
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
 
         var dados = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync()).RootElement;
@@ -45,7 +54,7 @@ public class NotificacoesApiTests(PostgresFixture fixture) : IDisposable
     [Fact]
     public async Task StatusInvalido_Retorna400()
     {
-        var resposta = await _fabrica.CreateClient().GetAsync("/api/v1/notificacoes?status=Inexistente");
+        var resposta = await _cliente.GetAsync("/api/v1/notificacoes?status=Inexistente");
 
         Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
         var problema = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync()).RootElement;

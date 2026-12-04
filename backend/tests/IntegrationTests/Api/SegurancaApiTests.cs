@@ -17,12 +17,11 @@ public class SegurancaApiTests(PostgresFixture fixture)
     [Fact]
     public async Task DisparoManual_ExcedeLimite_Retorna429ProblemDetails()
     {
-        await using var fabrica = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b => b
-                .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
-                .UseSetting("RateLimit:RotinaPermitLimit", "1")
-                .UseSetting("RateLimit:RotinaJanelaSegundos", "60"));
+        await using var fabrica = AutenticacaoTeste.Fabrica(fixture.ConnectionString, b => b
+            .UseSetting("RateLimit:RotinaPermitLimit", "1")
+            .UseSetting("RateLimit:RotinaJanelaSegundos", "60"));
         var cliente = fabrica.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", await AutenticacaoTeste.TokenAsync(fabrica));
         var body = new { dataReferencia = new DateOnly(2030, 1, 1) };
 
         var primeira = await cliente.PostAsJsonAsync("/api/v1/rotinas/aniversariantes/execucoes", body);
@@ -55,11 +54,12 @@ public class SegurancaApiTests(PostgresFixture fixture)
             (usuarioDonoId, enderecoId, outroUsuarioId) = (dono.Id, endereco.Id, outro.Id);
         }
 
-        await using var fabrica = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString));
+        await using var fabrica = AutenticacaoTeste.Fabrica(fixture.ConnectionString);
         var requisicao = new EnderecoRequest("01001000", "Valor Alterado", "200", null,
             "Sé", "São Paulo", "SP", true);
-        var resposta = await fabrica.CreateClient().PutAsJsonAsync(
+        var cliente = fabrica.CreateClient();
+        cliente.DefaultRequestHeaders.Authorization = new("Bearer", await AutenticacaoTeste.TokenAsync(fabrica));
+        var resposta = await cliente.PutAsJsonAsync(
             $"/api/v1/usuarios/{outroUsuarioId}/enderecos/{enderecoId}", requisicao);
 
         Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
