@@ -92,7 +92,9 @@ public sealed class ConsumidorNotificacoes(
         using var escopo = escopos.CreateScope();
         var processador = escopo.ServiceProvider.GetRequiredService<ProcessarNotificacaoPendente>();
         var resultado = await processador.ProcessarAsync(evento.IdNotificacao, dataReferencia, stoppingToken);
-        logger.LogInformation("Mensagem {Mensagem} → {Resultado}", ea.BasicProperties.MessageId, resultado);
+        logger.LogInformation(
+            "Mensagem {Mensagem} → {Resultado} (correlação {Correlacao})",
+            ea.BasicProperties.MessageId, resultado, evento.CorrelacaoId ?? "sem-correlacao");
         return resultado;
     }
 

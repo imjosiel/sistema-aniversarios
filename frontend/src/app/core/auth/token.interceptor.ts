@@ -14,9 +14,15 @@ export const tokenInterceptor: HttpInterceptorFn = (requisicao, proximo) => {
   const roteador = inject(Router);
 
   const token = autenticacao.token();
+  // Mesmo ID de correlação durante a aba, propagado no header e no evento RabbitMQ.
+  const correlacao = sessionStorage.getItem('aniversarios.correlacao') ?? crypto.randomUUID();
+  sessionStorage.setItem('aniversarios.correlacao', correlacao);
+
   const autenticada = token
-    ? requisicao.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-    : requisicao;
+    ? requisicao.clone({
+        setHeaders: { Authorization: `Bearer ${token}`, 'X-Correlation-Id': correlacao },
+      })
+    : requisicao.clone({ setHeaders: { 'X-Correlation-Id': correlacao } });
 
   return proximo(autenticada).pipe(
     catchError((erro: HttpErrorResponse | { status?: number }) => {

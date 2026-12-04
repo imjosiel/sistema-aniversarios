@@ -37,6 +37,7 @@ describe('tokenInterceptor (JWT)', () => {
 
     const requisicao = http.expectOne('/api/v1/usuarios');
     expect(requisicao.request.headers.get('Authorization')).toBe('Bearer jwt-123');
+    expect(requisicao.request.headers.get('X-Correlation-Id')).toBeTruthy();
     requisicao.flush([]);
   });
 

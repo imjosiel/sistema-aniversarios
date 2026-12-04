@@ -22,7 +22,8 @@ public sealed record ReprocessarResponse(long NotificacaoId, Guid MensagemId, Da
 public sealed class ReprocessarNotificacaoAniversario(IAniversariosDbContext db, TimeProvider clock)
 {
     public async Task<ReprocessarResponse> ExecutarAsync(
-        long notificacaoId, long? administradorId, CancellationToken cancellationToken)
+        long notificacaoId, long? administradorId, CancellationToken cancellationToken,
+        string? correlacaoId = null)
     {
         if (!await db.NotificacoesAniversario.AnyAsync(n => n.Id == notificacaoId, cancellationToken))
             throw new NaoEncontradoException("Notificação não encontrada.");
@@ -65,7 +66,8 @@ public sealed class ReprocessarNotificacaoAniversario(IAniversariosDbContext db,
             notificacao.Ano,
             hojeLocal.ToString("yyyy-MM-dd"),
             agoraUtc,
-            EventoNotificacaoAniversario.VersaoAtual);
+            EventoNotificacaoAniversario.VersaoAtual,
+            correlacaoId);
 
         var mensagem = new MensagemOutbox(
             EventoNotificacaoAniversario.TipoEvento,

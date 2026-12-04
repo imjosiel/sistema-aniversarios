@@ -101,6 +101,7 @@ builder.Services
                     Instance = contexto.Request.Path,
                 };
                 problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
+        problema.Extensions["correlationId"] = contexto.HttpContext.ObterCorrelacaoId();
                 await resposta.WriteAsync(TratadorGlobalExcecoes.Serializar(problema), contexto.HttpContext.RequestAborted);
             },
             OnForbidden = async contexto =>
@@ -118,6 +119,7 @@ builder.Services
                     Instance = contexto.Request.Path,
                 };
                 problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
+        problema.Extensions["correlationId"] = contexto.HttpContext.ObterCorrelacaoId();
                 await resposta.WriteAsync(TratadorGlobalExcecoes.Serializar(problema), contexto.HttpContext.RequestAborted);
             },
         };
@@ -173,6 +175,7 @@ builder.Services.AddRateLimiter(opcoes =>
             Instance = contexto.HttpContext.Request.Path,
         };
         problema.Extensions["traceId"] = contexto.HttpContext.TraceIdentifier;
+        problema.Extensions["correlationId"] = contexto.HttpContext.ObterCorrelacaoId();
         resposta.ContentType = "application/problem+json; charset=utf-8";
         await resposta.WriteAsync(TratadorGlobalExcecoes.Serializar(problema), cancellationToken);
     };
@@ -211,6 +214,8 @@ if (app.Configuration.GetValue<bool>("Inicializacao:AplicarMigracoes"))
         CancellationToken.None);
 }
 
+// Correlação ANTES do handler de exceções: até erros 401/429 carregam o mesmo ID.
+app.UseMiddleware<CorrelacaoMiddleware>();
 app.UseExceptionHandler();
 app.UseCors();
 app.UseRateLimiter();

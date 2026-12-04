@@ -1,3 +1,4 @@
+using Aniversarios.Api.Middleware;
 using Aniversarios.Application.Aniversarios;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -21,7 +22,8 @@ public class RotinasController(ExecutarRotinaAniversarios rotina) : ControllerBa
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Executar([FromBody] ExecutarRotinaRequest? requisicao, CancellationToken cancellationToken)
     {
-        var resposta = await rotina.ExecutarAsync(requisicao?.DataReferencia, cancellationToken);
+        var resposta = await rotina.ExecutarAsync(
+            requisicao?.DataReferencia, cancellationToken, HttpContext.ObterCorrelacaoId());
         return Accepted(resposta);
     }
 }
