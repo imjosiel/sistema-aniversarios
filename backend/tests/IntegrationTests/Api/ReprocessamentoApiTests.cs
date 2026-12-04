@@ -51,7 +51,54 @@ public class ReprocessamentoApiTests : IDisposable
         Assert.Null(notificacao.Erro);
         Assert.Equal(adminId, notificacao.ReprocessadoPor);
         Assert.NotNull(notificacao.ReprocessadoEmUtc);
+        Assert.Equal(1, notificacao.Reprocessamentos);
         Assert.Equal(1, await contexto.Outbox.CountAsync(o =>
+            o.AggregateId == notificacaoId && o.PublicadoEmUtc == null));
+    }
+
+    [Fact]
+    public async Task Reprocessar_TresVezes_Ok_QuartaRecusada422ComLimiteEsgotado()
+    {
+        var (_, notificacaoId) = await SemearAsync(StatusNotificacao.Falha);
+
+        // 1º, 2º e 3º reprocessamentos: cada um cria um novo evento, zera as
+        // tentativas e incrementa o contador (que NÃO é zerado junto).
+        for (var esperado = 1; esperado <= 3; esperado++)
+        {
+            var resposta = await _cliente.PostAsync($"/api/v1/notificacoes/{notificacaoId}/reprocessar", null);
+            Assert.Equal(HttpStatusCode.Accepted, resposta.StatusCode);
+
+            await using var contexto = _fixture.CriarContexto();
+            var notificacao = await contexto.NotificacoesAniversario.SingleAsync(n => n.Id == notificacaoId);
+            Assert.Equal(StatusNotificacao.Pendente, notificacao.Status);
+            Assert.Equal(0, notificacao.Tentativas);
+            Assert.Equal(esperado, notificacao.Reprocessamentos);
+            Assert.Equal(esperado, await contexto.Outbox.CountAsync(o =>
+                o.AggregateId == notificacaoId && o.PublicadoEmUtc == null));
+
+            // Simula o consumer falhando de novo (Falha + lease liberado),
+            // para o próximo reprocessamento ter o que reprocessar.
+            if (esperado < 3)
+                await FalharNovamenteAsync(notificacaoId);
+        }
+
+        // 4º reprocessamento: limite esgotado → 422 com mensagem em português.
+        await FalharNovamenteAsync(notificacaoId);
+        var recusada = await _cliente.PostAsync($"/api/v1/notificacoes/{notificacaoId}/reprocessar", null);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, recusada.StatusCode);
+        var problema = JsonDocument.Parse(await recusada.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("Regra de negócio violada.", problema.GetProperty("title").GetString());
+        var detalhe = problema.GetProperty("detail").GetString();
+        Assert.Contains("3 vezes", detalhe);
+        Assert.Contains("esgotado", detalhe);
+
+        // A recusa não cria evento nem mexe no contador.
+        await using var contextoFinal = _fixture.CriarContexto();
+        var final = await contextoFinal.NotificacoesAniversario.SingleAsync(n => n.Id == notificacaoId);
+        Assert.Equal(StatusNotificacao.Falha, final.Status);
+        Assert.Equal(3, final.Reprocessamentos);
+        Assert.Equal(3, await contextoFinal.Outbox.CountAsync(o =>
             o.AggregateId == notificacaoId && o.PublicadoEmUtc == null));
     }
 
@@ -108,6 +155,19 @@ public class ReprocessamentoApiTests : IDisposable
         contexto.NotificacoesAniversario.Add(notificacao);
         await contexto.SaveChangesAsync();
         return (usuario.Id, notificacao.Id);
+    }
+
+    /// <summary>
+    /// Simula o consumer falhando de novo após um reprocessamento: volta a Falha
+    /// com o lease liberado, como no caminho Esgotada do consumer.
+    /// </summary>
+    private async Task FalharNovamenteAsync(long notificacaoId)
+    {
+        await using var contexto = _fixture.CriarContexto();
+        var notificacao = await contexto.NotificacoesAniversario.SingleAsync(n => n.Id == notificacaoId);
+        notificacao.RegistrarFalha("Falha SMTP simulada novamente.", DateTime.UtcNow);
+        notificacao.LiberarProcessamento();
+        await contexto.SaveChangesAsync();
     }
 
     private async Task<long> AdministradorIdAsync()

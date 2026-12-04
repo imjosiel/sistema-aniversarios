@@ -277,6 +277,10 @@ namespace Aniversarios.Infrastructure.Persistencia.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("reprocessado_por");
 
+                    b.Property<int>("Reprocessamentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("reprocessamentos");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
