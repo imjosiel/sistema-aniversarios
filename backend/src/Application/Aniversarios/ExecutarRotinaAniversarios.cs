@@ -37,7 +37,8 @@ public sealed record RotinaExecutadaResponse(
 /// </summary>
 public sealed class ExecutarRotinaAniversarios(IAniversariosDbContext db, TimeProvider clock)
 {
-    public async Task<RotinaExecutadaResponse> ExecutarAsync(DateOnly? dataReferencia, CancellationToken cancellationToken)
+    public async Task<RotinaExecutadaResponse> ExecutarAsync(
+        DateOnly? dataReferencia, CancellationToken cancellationToken, string? correlacaoId = null)
     {
         var hoje = dataReferencia ?? RelogioLocal.DataLocalDeHoje(clock);
         var ano = hoje.Year;
@@ -73,7 +74,8 @@ public sealed class ExecutarRotinaAniversarios(IAniversariosDbContext db, TimePr
                     ano,
                     hoje.ToString("yyyy-MM-dd"),
                     ocorridoUtc,
-                    EventoNotificacaoAniversario.VersaoAtual);
+                    EventoNotificacaoAniversario.VersaoAtual,
+                    correlacaoId);
 
                 db.Outbox.Add(new MensagemOutbox(
                     EventoNotificacaoAniversario.TipoEvento,

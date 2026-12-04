@@ -14,7 +14,9 @@ public sealed record EventoNotificacaoAniversario(
     [property: JsonPropertyName("ano")] int Ano,
     [property: JsonPropertyName("dataReferencia")] string DataReferencia,
     [property: JsonPropertyName("ocorridoEmUtc")] DateTime OcorridoEmUtc,
-    [property: JsonPropertyName("versaoSchema")] int VersaoSchema)
+    [property: JsonPropertyName("versaoSchema")] int VersaoSchema,
+    // Opcional por compatibilidade: mensagens v1 antigas (sem correlação) continuam válidas.
+    [property: JsonPropertyName("correlacaoId")] string? CorrelacaoId = null)
 {
     public const int VersaoAtual = 1;
     public const string TipoEvento = "NotificacaoAniversarioCriada";

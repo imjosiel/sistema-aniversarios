@@ -69,6 +69,7 @@ public sealed class TratadorGlobalExcecoes(ILogger<TratadorGlobalExcecoes> logge
             Instance = httpContext.Request.Path,
         };
         problema.Extensions["traceId"] = httpContext.TraceIdentifier;
+        problema.Extensions["correlationId"] = httpContext.ObterCorrelacaoId();
         if (errosPorCampo is { Count: > 0 })
         {
             problema.Extensions["errors"] = errosPorCampo;

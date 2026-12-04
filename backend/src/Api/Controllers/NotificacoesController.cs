@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using Aniversarios.Api.Middleware;
 using Aniversarios.Application.Aniversarios;
 using Aniversarios.Application.Comum;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -43,6 +44,7 @@ public class NotificacoesController(
             ? valor
             : null;
 
-        return Accepted(await reprocessar.ExecutarAsync(id, administradorId, cancellationToken));
+        return Accepted(await reprocessar.ExecutarAsync(
+            id, administradorId, cancellationToken, HttpContext.ObterCorrelacaoId()));
     }
 }

@@ -47,11 +47,12 @@ public sealed class AgendadorRotina(
         {
             using var escopo = escopos.CreateScope();
             var casoDeUso = escopo.ServiceProvider.GetRequiredService<ExecutarRotinaAniversarios>();
-            var resultado = await casoDeUso.ExecutarAsync(dataReferencia: null, stoppingToken);
+            var correlacao = Guid.NewGuid().ToString(); // origem não HTTP: gera sua própria correlação
+            var resultado = await casoDeUso.ExecutarAsync(dataReferencia: null, stoppingToken, correlacao);
             logger.LogInformation(
-                "Rotina ({Origem}) para {Data}: {Total} aniversariantes, {Novas} novas notificações, {Ja} já processadas",
+                "Rotina ({Origem}) para {Data}: {Total} aniversariantes, {Novas} novas notificações, {Ja} já processadas (correlação {Correlacao})",
                 origem, resultado.DataReferencia, resultado.TotalAniversariantes,
-                resultado.NovasNotificacoes, resultado.JaProcessadas);
+                resultado.NovasNotificacoes, resultado.JaProcessadas, correlacao);
         }
         catch (Exception ex)
         {
