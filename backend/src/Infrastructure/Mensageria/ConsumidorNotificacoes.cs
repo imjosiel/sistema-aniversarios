@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Aniversarios.Application.Aniversarios;
+using Aniversarios.Domain.Entidades;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -59,12 +60,16 @@ public sealed class ConsumidorNotificacoes(
                         await canal.BasicNackAsync(ea.DeliveryTag, false, requeue: false); // → DLQ
                         logger.LogWarning("Notificação com tentativas esgotadas encaminhada à DLQ");
                         break;
+                    case ResultadoProcessamento.MensagemInvalida:
+                        await canal.BasicNackAsync(ea.DeliveryTag, false, requeue: false); // → DLQ (já registrada em mensagens_mortas)
+                        break;
                 }
             }
             catch (Exception ex)
             {
                 // Nunca derruba o consumer por uma mensagem ruim (isolamento de falhas).
                 logger.LogError(ex, "Erro inesperado ao processar mensagem; encaminhando à DLQ");
+                await RegistrarMensagemMortaAsync(ea, MensagemMorta.MotivoErroInesperado, stoppingToken);
                 await canal.BasicNackAsync(ea.DeliveryTag, false, requeue: false);
             }
         };
@@ -75,16 +80,27 @@ public sealed class ConsumidorNotificacoes(
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-    /// <summary>Parse + validação de schema; mensagem inválida → null → DLQ.</summary>
-    private async Task<ResultadoProcessamento?> ProcessarMensagemAsync(BasicDeliverEventArgs ea, CancellationToken stoppingToken)
+    /// <summary>Parse + validação de schema; mensagem inválida → registrada como mensagem morta → DLQ.</summary>
+    private async Task<ResultadoProcessamento> ProcessarMensagemAsync(BasicDeliverEventArgs ea, CancellationToken stoppingToken)
     {
         var json = Encoding.UTF8.GetString(ea.Body.ToArray());
-        var evento = JsonSerializer.Deserialize<EventoNotificacaoAniversario>(json);
+        EventoNotificacaoAniversario? evento;
+        try
+        {
+            evento = JsonSerializer.Deserialize<EventoNotificacaoAniversario>(json);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogError(ex, "Mensagem com JSON inválido; registrando como mensagem morta e enviando à DLQ");
+            await RegistrarMensagemMortaAsync(ea, MensagemMorta.MotivoSchemaInvalido, stoppingToken);
+            return ResultadoProcessamento.MensagemInvalida;
+        }
 
         if (evento is null || evento.VersaoSchema != EventoNotificacaoAniversario.VersaoAtual || evento.IdNotificacao <= 0)
         {
-            logger.LogError("Mensagem inválida ou schema incompatível; enviando à DLQ");
-            return null;
+            logger.LogError("Mensagem inválida ou schema incompatível; registrando como mensagem morta e enviando à DLQ");
+            await RegistrarMensagemMortaAsync(ea, MensagemMorta.MotivoSchemaInvalido, stoppingToken);
+            return ResultadoProcessamento.MensagemInvalida;
         }
 
         DateOnly dataReferencia = DateOnly.TryParse(evento.DataReferencia, out var data) ? data : default;
@@ -96,6 +112,27 @@ public sealed class ConsumidorNotificacoes(
             "Mensagem {Mensagem} → {Resultado} (correlação {Correlacao})",
             ea.BasicProperties.MessageId, resultado, evento.CorrelacaoId ?? "sem-correlacao");
         return resultado;
+    }
+
+    /// <summary>
+    /// Registra a mensagem morta ANTES do NACK, para nada sumir sem rastro. Se a
+    /// persistência falhar, só loga: o NACK (e o isolamento do consumer) não pode
+    /// depender do banco.
+    /// </summary>
+    private async Task RegistrarMensagemMortaAsync(BasicDeliverEventArgs ea, string motivo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var json = Encoding.UTF8.GetString(ea.Body.ToArray());
+            using var escopo = escopos.CreateScope();
+            var registrador = escopo.ServiceProvider.GetRequiredService<RegistrarMensagemMorta>();
+            await registrador.ExecutarAsync(
+                json, motivo, ea.BasicProperties.CorrelationId, ea.BasicProperties.MessageId, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Falha ao registrar mensagem morta (motivo {Motivo}); seguindo com o NACK", motivo);
+        }
     }
 
     private TimeSpan CalcularAtrasoRetry(bool redeliver)

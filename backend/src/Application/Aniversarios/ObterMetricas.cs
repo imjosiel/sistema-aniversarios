@@ -27,7 +27,8 @@ public sealed record MetricasResponse(
     long OutboxPendentes,
     double? IdadeOutboxMaisAntigaSegundos,
     long FilaEnvio,
-    long FilaDlq);
+    long FilaDlq,
+    long MensagensMortas);
 
 public sealed class ObterMetricas(
     IAniversariosDbContext db,
@@ -56,12 +57,13 @@ public sealed class ObterMetricas(
             .FirstOrDefaultAsync(cancellationToken);
 
         var filas = await mensageria.ObterProfundidadesAsync(cancellationToken);
+        var mensagensMortas = await db.MensagensMortas.LongCountAsync(cancellationToken);
 
         return new(
             geradoEmUtc,
             pendentes, enviadas, falhas, anoAtualTotal, tentativas,
             outboxTotal,
             maisAntiga is { } antiga ? Math.Max(0, (geradoEmUtc - antiga).TotalSeconds) : null,
-            filas.Envio, filas.Dlq);
+            filas.Envio, filas.Dlq, mensagensMortas);
     }
 }

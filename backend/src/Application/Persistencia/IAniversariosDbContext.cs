@@ -19,6 +19,7 @@ public interface IAniversariosDbContext : IDisposable
     DbSet<Endereco> Enderecos { get; }
     DbSet<NotificacaoAniversario> NotificacoesAniversario { get; }
     DbSet<MensagemOutbox> Outbox { get; }
+    DbSet<MensagemMorta> MensagensMortas { get; }
     DbSet<Administrador> Administradores { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

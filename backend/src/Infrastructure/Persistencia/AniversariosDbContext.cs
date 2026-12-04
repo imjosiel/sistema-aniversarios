@@ -17,6 +17,7 @@ public class AniversariosDbContext(DbContextOptions<AniversariosDbContext> optio
     public DbSet<Endereco> Enderecos => Set<Endereco>();
     public DbSet<NotificacaoAniversario> NotificacoesAniversario => Set<NotificacaoAniversario>();
     public DbSet<MensagemOutbox> Outbox => Set<MensagemOutbox>();
+    public DbSet<MensagemMorta> MensagensMortas => Set<MensagemMorta>();
     public DbSet<Administrador> Administradores => Set<Administrador>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

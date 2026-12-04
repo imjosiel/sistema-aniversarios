@@ -24,6 +24,8 @@ public static class AplicacaoDependencyInjection
         services.AddScoped<ExcluirUsuario>();
         services.AddScoped<ExecutarRotinaAniversarios>();
         services.AddScoped<ObterMetricas>();
+        services.AddScoped<RegistrarMensagemMorta>();
+        services.AddScoped<ListarMensagensMortas>();
         services.AddScoped<ReprocessarNotificacaoAniversario>();
         services.AddScoped<ListarNotificacoes>();
         services.AddScoped<ProcessarNotificacaoPendente>();

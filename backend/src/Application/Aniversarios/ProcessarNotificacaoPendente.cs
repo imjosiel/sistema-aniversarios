@@ -19,6 +19,8 @@ public enum ResultadoProcessamento
     FalhaTransitoria,
     /// <summary>Tentativas esgotadas → Falha persistida; mensagem vai para DLQ.</summary>
     Esgotada,
+    /// <summary>Mensagem com JSON/schema inválido → registrada como mensagem morta; NACK requeue=false → DLQ.</summary>
+    MensagemInvalida,
 }
 
 /// <summary>
