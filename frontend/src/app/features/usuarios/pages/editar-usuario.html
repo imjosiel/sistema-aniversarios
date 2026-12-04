@@ -46,7 +46,8 @@
     <button pButton type="button" icon="pi pi-plus" label="Adicionar endereço" (click)="abrirNovoEndereco()"></button>
   </div>
 
-  <p-table [value]="u.enderecos" dataKey="id">
+  <section class="tabela-responsiva" aria-label="Endereços do usuário">
+  <p-table styleClass="tabela-principal" [value]="u.enderecos" dataKey="id">
     <ng-template #header>
       <tr>
         <th>Principal</th>
@@ -68,18 +69,21 @@
                     pTooltip="Define este endereço como principal (troca atômica)" (click)="trocarPrincipal(e)"></button>
           }
         </td>
-        <td>{{ e.logradouro }}</td>
-        <td>{{ e.numero }}</td>
-        <td>{{ e.bairro }}</td>
-        <td>{{ e.cidade }}/{{ e.uf }}</td>
-        <td>{{ e.cep }}</td>
-        <td>
-          <button pButton type="button" size="small" severity="secondary" icon="pi pi-pencil" label="Editar" (click)="abrirEdicaoEndereco(e)"></button>
-          <button pButton type="button" size="small" severity="danger" icon="pi pi-trash" label="Remover" (click)="confirmarRemocao(e)"></button>
+        <td data-label="Logradouro">{{ e.logradouro }}</td>
+        <td data-label="Número" class="mono">{{ e.numero }}</td>
+        <td data-label="Bairro">{{ e.bairro }}</td>
+        <td data-label="Cidade/UF">{{ e.cidade }}/{{ e.uf }}</td>
+        <td data-label="CEP" class="mono">{{ e.cep }}</td>
+        <td data-label="Ações" class="acoes-linha">
+          <button pButton type="button" size="small" severity="secondary" icon="pi pi-pencil"
+                  [attr.aria-label]="'Editar endereço ' + e.logradouro" label="Editar" (click)="abrirEdicaoEndereco(e)"></button>
+          <button pButton type="button" size="small" severity="danger" icon="pi pi-trash"
+                  [attr.aria-label]="'Remover endereço ' + e.logradouro" label="Remover" (click)="confirmarRemocao(e)"></button>
         </td>
       </tr>
     </ng-template>
   </p-table>
+  </section>
 
   <p-dialog
     [header]="dialogEndereco()?.modo === 'novo' ? 'Novo endereço' : 'Editar endereço'"

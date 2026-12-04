@@ -1,17 +1,45 @@
-<header class="topo">
-  @if (autenticado()) {
-    <nav class="menu" aria-label="Navegação principal">
-      <a class="marca" routerLink="/usuarios">🎂 Aniversários</a>
-      <a routerLink="/usuarios" routerLinkActive="ativo">Usuários</a>
-      <a routerLink="/notificacoes" routerLinkActive="ativo">Notificações</a>
-      <button type="button" class="sair" (click)="sair()">Sair</button>
-    </nav>
-  }
-</header>
+<a href="#conteudo" class="skip-link">Pular para o conteúdo</a>
 
-<main class="conteudo">
-  <router-outlet />
-</main>
+@if (autenticado()) {
+  <div class="shell">
+    <aside class="rail" aria-label="Trilha de navegação">
+      <a class="marca" routerLink="/usuarios">
+        <i class="pi pi-calendar" aria-hidden="true"></i>
+        <span>Aniversários</span>
+      </a>
+
+      <nav class="menu" aria-label="Navegação principal">
+        <a routerLink="/usuarios" routerLinkActive="ativo">
+          <i class="pi pi-users" aria-hidden="true"></i><span>Usuários</span>
+        </a>
+        <a routerLink="/notificacoes" routerLinkActive="ativo">
+          <i class="pi pi-send" aria-hidden="true"></i><span>Notificações</span>
+        </a>
+      </nav>
+
+      <div class="rail-pe">
+        <div class="usuario-chip"><i class="pi pi-user" aria-hidden="true"></i> Administrador</div>
+        <button type="button" class="sair" (click)="sair()" aria-label="Sair da conta">
+          <i class="pi pi-sign-out" aria-hidden="true"></i><span>Sair</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <span class="topbar-titulo">Administração</span>
+        <span class="topbar-fuso">America/Sao_Paulo · 08:00</span>
+      </header>
+      <main id="conteudo" class="conteudo" tabindex="-1">
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+} @else {
+  <main id="conteudo" class="conteudo conteudo-login" tabindex="-1">
+    <router-outlet />
+  </main>
+}
 
 <p-toast position="top-right" />
 <p-confirmdialog />

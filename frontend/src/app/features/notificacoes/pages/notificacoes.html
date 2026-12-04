@@ -1,9 +1,15 @@
-<h1>Notificações de aniversário</h1>
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Notificações de aniversário</h1>
+    <p>Histórico de entregas e disparo da rotina do dia.</p>
+  </div>
+  <div class="cabecalho-acoes">
+    <span class="contador mono" aria-label="Total de notificações">{{ total() }}</span>
+    <button pButton type="button" icon="pi pi-send" label="Executar rotina agora" [loading]="executando()" (click)="executarRotina()"></button>
+  </div>
+</header>
 
-<div class="acoes-pagina">
-  <button pButton type="button" icon="pi pi-send" label="Executar rotina agora" [loading]="executando()" (click)="executarRotina()"></button>
-  <span class="dica">A rotina roda automaticamente todos os dias às 08:00 (America/Sao_Paulo).</span>
-</div>
+<p class="dica">A rotina roda automaticamente às 08:00 (America/Sao_Paulo) e é idempotente.</p>
 
 <div class="filtros">
   <p-select [options]="opcoesStatus" placeholder="Status" [showClear]="true" ariaLabel="Filtrar por status"
@@ -15,47 +21,50 @@
   <button pButton type="button" severity="secondary" label="Recarregar" icon="pi pi-refresh" (click)="filtrar()"></button>
 </div>
 
-<p-table
-  [value]="notificacoes()"
-  [lazy]="true"
-  [totalRecords]="total()"
-  [rows]="tamanhoPagina()"
-  [rowsPerPageOptions]="[10, 20, 50]"
-  [loading]="carregando()"
-  (onLazyLoad)="aoPaginar($event)"
-  paginator
-  dataKey="id"
->
-  <ng-template #header>
-    <tr>
-      <th>Usuário</th>
-      <th>E-mail</th>
-      <th>Ano</th>
-      <th>Status</th>
-      <th>Tentativas</th>
-      <th>Enviado em (UTC)</th>
-      <th>Erro</th>
-      <th>Ações</th>
-    </tr>
-  </ng-template>
-  <ng-template #body let-n>
-    <tr>
-      <td>{{ n.nomeUsuario }}</td>
-      <td>{{ n.emailUsuario }}</td>
-      <td>{{ n.ano }}</td>
-      <td><p-tag [value]="n.status" [severity]="severidade(n.status)" /></td>
-      <td>{{ n.tentativas }}</td>
-      <td>{{ n.dataEnvioUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
-      <td><span pTooltip="{{ n.erro }}" tooltipPosition="left">{{ n.erro ? (n.erro | slice: 0:40) + '…' : '—' }}</span></td>
-      <td>
-        @if (n.status === 'Falha') {
-          <button pButton type="button" icon="pi pi-refresh" label="Reprocessar"
-                  severity="warn" (click)="reprocessar(n)"></button>
-        }
-      </td>
-    </tr>
-  </ng-template>
-  <ng-template #emptymessage>
-    <tr><td colspan="8">Nenhuma notificação encontrada.</td></tr>
-  </ng-template>
-</p-table>
+<section class="tabela-responsiva" aria-label="Histórico de notificações">
+  <p-table
+    styleClass="tabela-principal tabela-notificacoes"
+    [value]="notificacoes()"
+    [lazy]="true"
+    [totalRecords]="total()"
+    [rows]="tamanhoPagina()"
+    [rowsPerPageOptions]="[10, 20, 50]"
+    [loading]="carregando()"
+    (onLazyLoad)="aoPaginar($event)"
+    paginator
+    dataKey="id"
+  >
+    <ng-template #header>
+      <tr>
+        <th scope="col">Usuário</th>
+        <th scope="col">E-mail</th>
+        <th scope="col">Ano</th>
+        <th scope="col">Status</th>
+        <th scope="col">Tentativas</th>
+        <th scope="col">Enviado em (UTC)</th>
+        <th scope="col">Erro</th>
+        <th scope="col">Ações</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-n>
+      <tr>
+        <td data-label="Usuário"><strong>{{ n.nomeUsuario }}</strong></td>
+        <td data-label="E-mail">{{ n.emailUsuario }}</td>
+        <td data-label="Ano" class="mono">{{ n.ano }}</td>
+        <td data-label="Status"><p-tag [value]="n.status" [severity]="severidade(n.status)" /></td>
+        <td data-label="Tentativas" class="mono">{{ n.tentativas }}</td>
+        <td data-label="Enviado em (UTC)" class="mono">{{ n.dataEnvioUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td data-label="Erro"><span pTooltip="{{ n.erro }}" tooltipPosition="left">{{ n.erro ? (n.erro | slice: 0:40) + '…' : '—' }}</span></td>
+        <td data-label="Ações" class="acoes-linha">
+          @if (n.status === 'Falha') {
+            <button pButton type="button" icon="pi pi-refresh" label="Reprocessar" severity="warn"
+                    [attr.aria-label]="'Reprocessar notificação de ' + n.nomeUsuario" (click)="reprocessar(n)"></button>
+          }
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="8">Nenhuma notificação encontrada.</td></tr>
+    </ng-template>
+  </p-table>
+</section>

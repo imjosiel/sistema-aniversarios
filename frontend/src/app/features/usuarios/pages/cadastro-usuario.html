@@ -1,9 +1,14 @@
-<h1>Novo usuário</h1>
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Novo usuário</h1>
+    <p>Cadastro em duas etapas: dados pessoais e endereço principal.</p>
+  </div>
+</header>
 
-<section class="etapas" aria-label="Etapas do cadastro">
-  <span [class.etapa-ativa]="etapa() === 1">1. Dados pessoais</span>
-  <span [class.etapa-ativa]="etapa() === 2">2. Endereço</span>
-</section>
+<nav class="etapas" aria-label="Etapas do cadastro">
+  <span [class.etapa-ativa]="etapa() === 1" [attr.aria-current]="etapa() === 1 ? 'step' : null">1. Dados pessoais</span>
+  <span [class.etapa-ativa]="etapa() === 2" [attr.aria-current]="etapa() === 2 ? 'step' : null">2. Endereço</span>
+</nav>
 
 <form [formGroup]="pessoal" (ngSubmit)="false">
   @if (etapa() === 1) {

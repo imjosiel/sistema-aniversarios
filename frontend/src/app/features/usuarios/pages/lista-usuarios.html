@@ -1,55 +1,65 @@
-<h1>Usuários</h1>
+<header class="pagina-cabecalho">
+  <div>
+    <h1>Usuários</h1>
+    <p>Cadastro de aniversariantes e seus endereços.</p>
+  </div>
+  <div class="cabecalho-acoes">
+    <span class="contador mono" aria-label="Total de usuários">{{ total() }}</span>
+    <a pButton routerLink="/usuarios/novo" icon="pi pi-plus" label="Novo usuário"></a>
+  </div>
+</header>
 
-<div class="acoes-pagina">
-  <a pButton routerLink="/usuarios/novo" icon="pi pi-plus" label="Novo usuário"></a>
-</div>
-
-<form [formGroup]="filtros" (ngSubmit)="filtrar()" class="filtros">
-  <input pInputText formControlName="nome" placeholder="Nome" aria-label="Filtrar por nome" />
-  <input pInputText formControlName="email" placeholder="E-mail" aria-label="Filtrar por e-mail" />
+<form [formGroup]="filtros" (ngSubmit)="filtrar()" class="filtros" aria-label="Filtrar usuários">
+  <input pInputText name="nome" formControlName="nome" placeholder="Nome…" aria-label="Filtrar por nome" autocomplete="off" />
+  <input pInputText name="email" formControlName="email" placeholder="E-mail…" aria-label="Filtrar por e-mail" autocomplete="off" spellcheck="false" />
   <p-select formControlName="genero" [options]="generos" placeholder="Gênero" [showClear]="true" ariaLabel="Filtrar por gênero" />
   <p-select formControlName="mesAniversario" [options]="meses" placeholder="Mês de aniversário" [showClear]="true" ariaLabel="Filtrar por mês de aniversário" />
   <button pButton type="submit" icon="pi pi-search" label="Filtrar"></button>
   <button pButton type="button" severity="secondary" label="Limpar" (click)="limparFiltros()"></button>
 </form>
 
-<p-table
-  [value]="usuarios()"
-  [lazy]="true"
-  [totalRecords]="total()"
-  [rows]="tamanhoPagina()"
-  [rowsPerPageOptions]="[10, 20, 50]"
-  [loading]="carregando()"
-  (onLazyLoad)="aoPaginar($event)"
-  paginator
-  dataKey="id"
->
-  <ng-template #header>
-    <tr>
-      <th>Nome</th>
-      <th>E-mail</th>
-      <th>Gênero</th>
-      <th>Nascimento</th>
-      <th>Cadastrado em</th>
-      <th>Ações</th>
-    </tr>
-  </ng-template>
-  <ng-template #body let-u>
-    <tr>
-      <td>{{ u.nome }} {{ u.sobrenome }}</td>
-      <td>{{ u.email }}</td>
-      <td>
-        <p-tag [value]="u.genero === 'PrefiroNaoInformar' ? 'Prefiro não informar' : u.genero" [severity]="'info'" />
-      </td>
-      <td>{{ u.dataNascimento | date: 'dd/MM/yyyy' }}</td>
-      <td>{{ u.dataCadastroUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
-      <td>
-        <button pButton type="button" icon="pi pi-pencil" severity="secondary" size="small" label="Editar" (click)="editar(u)"></button>
-        <button pButton type="button" icon="pi pi-trash" severity="danger" size="small" label="Excluir" (click)="confirmarExclusao(u)"></button>
-      </td>
-    </tr>
-  </ng-template>
-  <ng-template #emptymessage>
-    <tr><td colspan="6">Nenhum usuário encontrado com os filtros atuais.</td></tr>
-  </ng-template>
-</p-table>
+<section class="tabela-responsiva" aria-label="Lista de usuários">
+  <p-table
+    styleClass="tabela-principal tabela-usuarios"
+    [value]="usuarios()"
+    [lazy]="true"
+    [totalRecords]="total()"
+    [rows]="tamanhoPagina()"
+    [rowsPerPageOptions]="[10, 20, 50]"
+    [loading]="carregando()"
+    (onLazyLoad)="aoPaginar($event)"
+    paginator
+    dataKey="id"
+  >
+    <ng-template #header>
+      <tr>
+        <th scope="col">Nome</th>
+        <th scope="col">E-mail</th>
+        <th scope="col">Gênero</th>
+        <th scope="col">Nascimento</th>
+        <th scope="col">Cadastrado em</th>
+        <th scope="col">Ações</th>
+      </tr>
+    </ng-template>
+    <ng-template #body let-u>
+      <tr>
+        <td data-label="Nome"><strong>{{ u.nome }} {{ u.sobrenome }}</strong></td>
+        <td data-label="E-mail">{{ u.email }}</td>
+        <td data-label="Gênero">
+          <p-tag [value]="u.genero === 'PrefiroNaoInformar' ? 'Prefiro não informar' : u.genero" severity="info" />
+        </td>
+        <td data-label="Nascimento" class="mono">{{ u.dataNascimento | date: 'dd/MM/yyyy' }}</td>
+        <td data-label="Cadastrado em" class="mono">{{ u.dataCadastroUtc | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td data-label="Ações" class="acoes-linha">
+          <button pButton type="button" icon="pi pi-pencil" severity="secondary" size="small"
+                  [attr.aria-label]="'Editar ' + u.nome + ' ' + u.sobrenome" label="Editar" (click)="editar(u)"></button>
+          <button pButton type="button" icon="pi pi-trash" severity="danger" size="small"
+                  [attr.aria-label]="'Excluir ' + u.nome + ' ' + u.sobrenome" label="Excluir" (click)="confirmarExclusao(u)"></button>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template #emptymessage>
+      <tr><td colspan="6">Nenhum usuário encontrado com os filtros atuais.</td></tr>
+    </ng-template>
+  </p-table>
+</section>
