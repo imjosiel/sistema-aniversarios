@@ -234,7 +234,6 @@ Decisões conscientes, com o custo aceito de propósito:
 O que ficou aberto — escrito como pendência, não como resolvido:
 
 - **Relógio do contêiner.** Leases, backoff e o "hoje" dependem do relógio da máquina; não há proteção contra skew. Pendência operacional: o host precisa de NTP sincronizado.
-- **Teste E2E de frontend ausente.** Não há fluxo Playwright/Cypress (diferencial §9.2): o caminho login → criar usuário → rotina → "Enviado" só é verificado manualmente e pelos testes unitários/de integração.
 - **Tela de mensagens mortas no frontend ausente.** O endpoint `GET /api/v1/mensagens-mortas` existe, sem UI.
 - **Aviso `NG0318` (`[style.bottom]`) em `app.spec.ts`.** Pré-existente, sem relação com as decisões acima.
 
@@ -245,7 +244,10 @@ Fase 13, registro de mensagens de schema inválido no banco (tabela
 `mensagens_mortas`, com endpoint e contagem nas métricas), retenção da
 Outbox (limpeza periódica, 30 dias por padrão), timeout explícito de 60s
 no SMTP, limite de 3 reprocessamentos da DLQ e retry da conexão com o
-RabbitMQ até o cancelamento (com fail-fast para erro de autenticação).
+RabbitMQ até o cancelamento (com fail-fast para erro de autenticação); e,
+na Fase 14, o teste E2E de frontend com Playwright (login → criar
+aniversariante do dia → rotina → "Enviado" + e-mail no Mailpit), com job
+`e2e` no CI.
 
 ## 7. Decisões e referências
 

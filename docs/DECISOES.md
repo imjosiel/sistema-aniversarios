@@ -87,7 +87,7 @@ em [`PROGRESSO.md`](PROGRESSO.md); as decisões de design do frontend estão em
 |---|---|---|
 | **ADR-014 — Testes contra PostgreSQL, RabbitMQ e Mailpit reais via Testcontainers** (não EF InMemory) | Testa constraints, unique, concorrência e o fluxo completo de verdade | EF InMemory / mocks de banco |
 | **TDD (vermelho → verde)** e registro de contagens por fase no `PROGRESSO.md` | Processo do projeto: cada fase registra o que, os contratos, o porquê e a evidência | Implementar sem teste primeiro |
-| **CI no GitHub Actions** (jobs `backend`, `frontend`, `imagens`) | Build e testes a cada push/PR; `docker compose config` + build das imagens | Sem pipeline |
+| **CI no GitHub Actions** (jobs `backend`, `frontend`, `e2e`, `imagens`) | Build e testes a cada push/PR; `docker compose config` + build das imagens; E2E Playwright contra API e Worker subidos com o Compose | Sem pipeline |
 | **Monorepo** (`backend/`, `frontend/`, `docker-compose.yml` na raiz) | Exigência do desafio (§8) | Repositórios separados |
 | **Seed com aniversariante do dia** (usuário reservado, data realinhada na inicialização) | O avaliador vê o e-mail chegar no primeiro teste | Base vazia |
 | **Migrations aplicadas na subida, com `pg_advisory_lock`** | Réplicas não aplicam migrations em duplicidade | `EnsureCreated`; migration manual |
@@ -95,9 +95,10 @@ em [`PROGRESSO.md`](PROGRESSO.md); as decisões de design do frontend estão em
 ## Pendências conhecidas
 
 Ver a seção “Decisões, alternativas e pendências” do [`../README.md`](../README.md):
-teste E2E de frontend ausente, renomeação dos commits para Conventional
-Commits e aviso pré-existente `NG0318` em `app.spec.ts`. O placeholder
-`TrabalhoFase1.cs` foi removido (nada o referenciava).
+renomeação dos commits para Conventional Commits e aviso pré-existente
+`NG0318` em `app.spec.ts`. O placeholder `TrabalhoFase1.cs` foi removido
+(nada o referenciava). O teste E2E de frontend (Playwright, Fase 14) foi
+implementado: `frontend/e2e/fluxo-aniversario.spec.ts`, com job `e2e` no CI.
 
 ## O que não foi possível recuperar
 
