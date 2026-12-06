@@ -1052,3 +1052,102 @@ Conventional Commits puros.
   já está pronto.
 - **Evidência:** diff só em `docs/SYSTEM_DESIGN.md` + este registro;
   conferido contra a master `8ebe6fa` (PR #4 mergeada).
+
+## Fase 14 — Teste E2E de frontend com Playwright (diferencial §9.2)
+
+### 14.1 Fluxo completo login → aniversariante → rotina → e-mail
+**Data:** 2026-12-04
+
+- **O que:** teste E2E com Playwright (`frontend/e2e/fluxo-aniversario.spec.ts`,
+  1 teste, navegador Chromium) cobrindo o caminho que até aqui só era
+  verificado manualmente: login com o admin demo → criar usuário
+  aniversariante do dia pela UI (duas etapas + confirmação) → "Executar
+  rotina agora" na tela de notificações → status "Enviado" na tabela →
+  e-mail no Mailpit com o assunto "Feliz aniversário, {nome}!".
+- **Contratos:** o teste usa só a UI e a API pública do Mailpit
+  (`GET /api/v1/messages`); nenhum endpoint novo e nenhuma mudança de
+  comportamento do backend ou do frontend. Configuração em
+  `frontend/playwright.config.ts` (timeout 180s por teste, 1 worker,
+  retry 1 no CI, `webServer` com `npm start`).
+- **Porquê:** último diferencial §9.2 que faltava — Outbox, correlation-id,
+  JWT, CI e CEP com cache já estavam feitos. O E2E é a prova automatizada
+  do fluxo que o avaliador vai percorrer à mão.
+- **Evidência:** `npx playwright test --list` lista 1 teste; execução local
+  falhou no passo esperado sem o stack (login sem API — ver 14.3);
+  validação final pelo CI da PR (job `e2e`).
+
+### 14.2 Decisões do teste
+**Data:** 2026-12-04
+
+- **Aniversariante com 30 anos, não nascido hoje.** O usuário nasce no
+  mesmo dia/mês de hoje, mas 30 anos atrás: a rotina casa por dia/mês
+  (RN-06) e a idade mínima de 16 anos (RN-11) continua valendo no
+  frontend e no backend — nascido hoje seria recusado. 29/02 vira 28/02
+  quando o ano-alvo não é bissexto (mesma regra da RN-06).
+- **"Hoje" em America/Sao_Paulo.** O teste calcula a data no fuso da
+  rotina (`Intl.DateTimeFormat` com `timeZone: 'America/Sao_Paulo'`): o
+  relógio do runner de CI é UTC e, perto da meia-noite, os dois dias
+  divergem.
+- **E-mail único por execução** (`e2e<timestamp>@exemplo.local`): o teste
+  não depende do estado do banco nem da caixa do Mailpit e pode rodar de
+  novo sem limpar nada.
+- **CEP com fallback manual.** O endereço usa CEP `01001000` (ViaCEP
+  preenche o resto); se o ViaCEP estiver fora, o teste preenche
+  logradouro/bairro/cidade/UF à mão — o mesmo fallback que a UI oferece
+  (502 → preenchimento manual).
+- **Polling, não espera fixa.** A rotina é assíncrona (Outbox → RabbitMQ →
+  consumer → SMTP): o teste recarrega a tabela até o status virar
+  "Enviado" e consulta o Mailpit até o e-mail aparecer (até 120s cada).
+- **CI: job `e2e` próprio, após `backend` e `frontend`.** Sobe só API e
+  Worker com o Compose (`docker compose up -d --build --wait api worker`):
+  o serviço `frontend` do Compose ocuparia a porta 4200, que o `ng serve`
+  do Playwright precisa. Roda em todo push e PR, como os demais jobs;
+  em caso de falha, o relatório HTML é enviado como artefato.
+
+### 14.3 Validação — o que NÃO rodou localmente
+**Data:** 2026-12-04
+
+- **O fluxo completo não rodou nesta VM** (sem .NET SDK nem Docker):
+  sem API, Worker, PostgreSQL, RabbitMQ e Mailpit, o teste parou no
+  login — `expect(page).toHaveURL(/\/usuarios$/)` falhou com a página
+  ainda em `/login`, que é o vermelho esperado do TDD (seletores de
+  login validados: preenchimento e clique funcionaram; a falha é a
+  chamada à API indisponível). O verde depende do CI da PR.
+- **Rodou localmente:** `npx playwright test --list` (1 teste listado),
+  instalação do Chromium headless e o `ng serve` subido pelo `webServer`
+  do Playwright (a página de login abriu em `http://localhost:4200`).
+
+### 14.4 Correção do CI — data digitada no datepicker não confirmava (Tab não basta)
+**Data:** 2026-12-06
+
+- **O que:** o job `e2e` falhou nos dois runs da PR #6 (47515528915 e
+  47515525443) no mesmo ponto: `locator.click: Test timeout of 180000ms
+  exceeded` em `fluxo-aniversario.spec.ts:84` (linha 108), clique no
+  botão "Avançar". O artefato `relatorio-playwright` mostrou nome,
+  sobrenome, e-mail, gênero e nascimento ("05/12/1996") preenchidos, mas
+  o botão `[disabled]` e o calendário aberto em dezembro de 2026 (mês
+  atual, nenhum dia selecionado).
+- **Causa raiz (lida no código do PrimeNG 21 instalado):** o `onUserInput`
+  do datepicker só converte o texto digitado em data quando o evento
+  `input` vem após um `keydown` real (`isKeydown`, setado em
+  `onInputKeydown`). O `fill()` do Playwright dispara só o `input` — o
+  modelo fica nulo — e o `blur` chama `updateInputfield()`, que reescreve
+  o campo a partir do modelo nulo e apaga o texto. Por isso o Tab após o
+  `fill()` não resolveria: a correção é digitar tecla a tecla com
+  `pressSequentially` (keydown + input por caractere), depois `Tab` para
+  fechar o calendário, e assertar `toBeEnabled()` no "Avançar" antes do
+  clique. É problema do teste, não do app — nenhum código da aplicação
+  foi tocado.
+- **Contratos:** o teste continua cobrindo o mesmo fluxo; a única mudança
+  é como a data é digitada. O teste nunca tinha chegado às etapas de
+  rotina, "Enviado" e Mailpit — ViaCEP, RabbitMQ, Outbox e SMTP não
+  estão implicados na falha.
+- **Porquê:** o `fill()` é o padrão do Playwright para campos comuns,
+  mas componentes que validam a cada tecla (como o datepicker) precisam
+  de eventos de teclado reais; a asserção de habilitado antes do clique
+  transforma um travamento de 180s num erro imediato e legível se o
+  comportamento do componente mudar de novo.
+- **Evidência:** log do CI runs 47515528915/47515525443 (job `e2e`,
+  `Test timeout of 180000ms exceeded`) + screenshot do artefato
+  `relatorio-playwright`; validação da correção pelo CI da PR #6 (nesta
+  VM não há .NET SDK nem Docker — ver 14.3).

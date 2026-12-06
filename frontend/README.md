@@ -46,13 +46,26 @@ ng test
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
+Os testes E2E usam [Playwright](https://playwright.dev/) e cobrem o fluxo
+completo (login → criar usuário aniversariante do dia → "Executar rotina
+agora" → "Enviado" + e-mail no Mailpit). Precisam do stack no ar
+(`docker compose up -d` na raiz do repo); o `ng serve` é subido
+automaticamente pelo `webServer` da configuração.
 
 ```bash
-ng e2e
+npm run test:e2e
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Para depurar com a interface do Playwright:
+
+```bash
+npm run test:e2e:ui
+```
+
+URLs e credenciais podem ser sobrescritas por variáveis de ambiente:
+`E2E_BASE_URL` (default `http://localhost:4200`),
+`E2E_MAILPIT_URL` (default `http://localhost:8025`),
+`E2E_ADMIN_EMAIL` / `E2E_ADMIN_SENHA` (defaults do `.env.example`).
 
 ## Additional Resources
 
