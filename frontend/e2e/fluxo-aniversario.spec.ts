@@ -104,7 +104,18 @@ test('fluxo completo: login, aniversariante do dia, rotina e e-mail', async ({
   await page.locator('#email').fill(email);
   await page.locator('#genero').click();
   await page.getByRole('option', { name: 'Feminino' }).click();
-  await page.locator('#nascimento input').fill(nascimento);
+  // O datepicker do PrimeNG só confirma a data digitada quando cada tecla
+  // gera keydown + input (onUserInput ignora o evento se não houve keydown):
+  // fill() dispara só o input, o modelo fica nulo e o blur apaga o texto —
+  // foi assim que o CI travou com o "Avançar" desabilitado. Por isso a data
+  // é digitada tecla a tecla; o Tab fecha o calendário e o botão precisa
+  // estar habilitado antes do clique.
+  await page.locator('#nascimento input').click();
+  await page.locator('#nascimento input').pressSequentially(nascimento);
+  await page.locator('#nascimento input').press('Tab');
+  await expect(
+    page.getByRole('button', { name: 'Avançar' }),
+  ).toBeEnabled();
   await page.getByRole('button', { name: 'Avançar' }).click();
 
   // Etapa 2: endereço. O CEP consulta o ViaCEP e preenche o resto; se o

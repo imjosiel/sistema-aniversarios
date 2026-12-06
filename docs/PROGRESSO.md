@@ -1116,3 +1116,38 @@ Conventional Commits puros.
 - **Rodou localmente:** `npx playwright test --list` (1 teste listado),
   instalação do Chromium headless e o `ng serve` subido pelo `webServer`
   do Playwright (a página de login abriu em `http://localhost:4200`).
+
+### 14.4 Correção do CI — data digitada no datepicker não confirmava (Tab não basta)
+**Data:** 2026-12-06
+
+- **O que:** o job `e2e` falhou nos dois runs da PR #6 (47515528915 e
+  47515525443) no mesmo ponto: `locator.click: Test timeout of 180000ms
+  exceeded` em `fluxo-aniversario.spec.ts:84` (linha 108), clique no
+  botão "Avançar". O artefato `relatorio-playwright` mostrou nome,
+  sobrenome, e-mail, gênero e nascimento ("05/12/1996") preenchidos, mas
+  o botão `[disabled]` e o calendário aberto em dezembro de 2026 (mês
+  atual, nenhum dia selecionado).
+- **Causa raiz (lida no código do PrimeNG 21 instalado):** o `onUserInput`
+  do datepicker só converte o texto digitado em data quando o evento
+  `input` vem após um `keydown` real (`isKeydown`, setado em
+  `onInputKeydown`). O `fill()` do Playwright dispara só o `input` — o
+  modelo fica nulo — e o `blur` chama `updateInputfield()`, que reescreve
+  o campo a partir do modelo nulo e apaga o texto. Por isso o Tab após o
+  `fill()` não resolveria: a correção é digitar tecla a tecla com
+  `pressSequentially` (keydown + input por caractere), depois `Tab` para
+  fechar o calendário, e assertar `toBeEnabled()` no "Avançar" antes do
+  clique. É problema do teste, não do app — nenhum código da aplicação
+  foi tocado.
+- **Contratos:** o teste continua cobrindo o mesmo fluxo; a única mudança
+  é como a data é digitada. O teste nunca tinha chegado às etapas de
+  rotina, "Enviado" e Mailpit — ViaCEP, RabbitMQ, Outbox e SMTP não
+  estão implicados na falha.
+- **Porquê:** o `fill()` é o padrão do Playwright para campos comuns,
+  mas componentes que validam a cada tecla (como o datepicker) precisam
+  de eventos de teclado reais; a asserção de habilitado antes do clique
+  transforma um travamento de 180s num erro imediato e legível se o
+  comportamento do componente mudar de novo.
+- **Evidência:** log do CI runs 47515528915/47515525443 (job `e2e`,
+  `Test timeout of 180000ms exceeded`) + screenshot do artefato
+  `relatorio-playwright`; validação da correção pelo CI da PR #6 (nesta
+  VM não há .NET SDK nem Docker — ver 14.3).
